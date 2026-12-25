@@ -14,8 +14,8 @@ jobs:
       - name: 编译双架构并组装 .app
         run: |
           cd server
-          GOOS=darwin GOARCH=arm64 CGO_ENABLED=0 go build -trimpath -ldflags "-s -w" -o ../dist/darwin/makerkit-darwin-arm64 .
-          GOOS=darwin GOARCH=amd64 CGO_ENABLED=0 go build -trimpath -ldflags "-s -w" -o ../dist/darwin/makerkit-darwin-amd64 .
+          GOOS=darwin GOARCH=arm64 CGO_ENABLED=0 go build -trimpath -ldflags "-s -w -X main.appVersion=1.2.0" -o ../dist/darwin/makerkit-darwin-arm64 .
+          GOOS=darwin GOARCH=amd64 CGO_ENABLED=0 go build -trimpath -ldflags "-s -w -X main.appVersion=1.2.0" -o ../dist/darwin/makerkit-darwin-amd64 .
           cd ..
           chmod +x build-mac.sh && ./build-mac.sh
           codesign --force --deep --sign - "dist/macOS/制作工具包.app" || true

@@ -5,7 +5,7 @@
 (function () {
   'use strict';
 
-  var VERSION = '1.1.0';
+  var VERSION = '1.2.0';
   var $ = function (s, r) { return (r || document).querySelector(s); };
   var $$ = function (s, r) { return Array.prototype.slice.call((r || document).querySelectorAll(s)); };
   var state = { hash: [], zip: [], unzip: null, rename: [], hexFile: null, hexOffset: 0 };
@@ -876,6 +876,204 @@
   $('#isoSave').addEventListener('click', function () {
     download(new Blob([genIso()], { type: 'text/x-shellscript' }), 'build-iso.sh');
   });
+
+  /* ---------------- ISO 目录核对 ---------------- */
+  var ISO_RULES = [
+    { name: 'casper/ 根文件系统目录', path: 'casper/', kind: 'block', why: 'Ubuntu Live 的根文件系统都放在这里，没有它就不是可引导的 Live 树' },
+    { name: 'casper/filesystem.squashfs', path: 'casper/filesystem.squashfs', kind: 'block', size: true, why: '系统本体，脚本里的 mksquashfs 就是重新生成它' },
+    { name: 'casper/vmlinuz', path: 'casper/vmlinuz', kind: 'block', why: '内核，grub 菜单按这个路径加载' },
+    { name: 'casper/initrd', path: ['casper/initrd', 'casper/initrd.img'], kind: 'warn', why: 'initramfs，缺了内核起不来；新版多叫 initrd' },
+    { name: 'boot/grub/grub.cfg', path: 'boot/grub/grub.cfg', kind: 'block', why: 'BIOS 与 UEFI 都读这一份启动菜单' },
+    { name: 'boot/grub/efi.img', path: 'boot/grub/efi.img', kind: 'uefi', why: 'UEFI 引导的 fat 小镜像，xorriso 的 -e 指向它' },
+    { name: 'isolinux/isolinux.bin', path: 'isolinux/isolinux.bin', kind: 'bios', why: 'BIOS 引导扇区，xorriso 的 -b 指向它' },
+    { name: 'isolinux/boot.cat', path: 'isolinux/boot.cat', kind: 'bios', why: 'El Torito 引导目录，xorriso 的 -c 指向它' },
+    { name: '.disk/info', path: '.disk/info', kind: 'warn', why: '卷标识（含版本号），缺了启动时卷名会显示异常' },
+    { name: '.disk/casper-uuid-*', wild: /^\.disk\/casper-uuid/, kind: 'warn', why: 'casper 靠 UUID 找回自己所在的介质，缺了常卡在 initramfs' },
+    { name: 'md5sum.txt', path: 'md5sum.txt', kind: 'info', why: '启动菜单里的「检查光盘」用它，缺了不影响启动' },
+    { name: 'casper/filesystem.size', path: 'casper/filesystem.size', kind: 'info', why: '部分版本用它算安装所需空间，缺了通常也能起' }
+  ];
+  var isoScan = null;
+
+  function isoNeed() {
+    var boot = $('#isoBoot').value, arch = $('#isoArch').value;
+    return { uefi: boot !== 'bios', bios: boot !== 'uefi' && arch === 'amd64' };
+  }
+  function normalizeIsoMap(files) {
+    var arr = Array.prototype.slice.call(files);
+    if (!arr.length) return null;
+    var raws = arr.map(function (f) {
+      return (f.webkitRelativePath || f.name).split('/');
+    });
+    // 容忍「选到了 ISO 根的上一层」：把 casper / live / .disk 之前的目录层剥掉
+    var anchorIdx = -1;
+    for (var i = 0; i < raws[0].length - 1; i++) {
+      var seg = raws[0][i];
+      if (seg === 'casper' || seg === 'live' || seg === '.disk') { anchorIdx = i; break; }
+    }
+    if (anchorIdx < 0) {
+      // 用全量再找一次（第一个文件可能在别的子目录）
+      for (var k = 0; k < raws.length && anchorIdx < 0; k++) {
+        for (var j = 0; j < raws[k].length - 1; j++) {
+          var s2 = raws[k][j];
+          if (s2 === 'casper' || s2 === 'live' || s2 === '.disk') { anchorIdx = j; break; }
+        }
+      }
+    }
+    if (anchorIdx < 0) anchorIdx = 1; // 至少剥掉选中的那一层文件夹名
+    var map = {}, total = 0;
+    arr.forEach(function (f, idx) {
+      var rel = raws[idx].slice(anchorIdx).join('/');
+      map[rel] = f; total += f.size;
+    });
+    return { map: map, count: arr.length, total: total, anchor: anchorIdx };
+  }
+  function isoHas(map, rule) {
+    if (rule.wild) {
+      for (var k in map) if (rule.wild.test(k)) return k;
+      return null;
+    }
+    var list = Array.isArray(rule.path) ? rule.path : [rule.path];
+    for (var i = 0; i < list.length; i++) {
+      var p = list[i];
+      if (p.slice(-1) === '/') {
+        var pre = p;
+        for (var q in map) if (q.indexOf(pre) === 0) return q;
+      } else if (Object.prototype.hasOwnProperty.call(map, p)) return p;
+    }
+    return null;
+  }
+  function renderIsoCheck() {
+    var box = $('#isoCheckList'), tb = $('#isoCheckTbody'), sum = $('#isoCheckSummary');
+    if (!isoScan) {
+      box.style.display = 'none'; sum.innerHTML = ''; $('#isoLabelChips').innerHTML = '';
+      tag($('#isoCheckStat'), '还没核对');
+      $('#isoGen').disabled = false;
+      return;
+    }
+    var need = isoNeed(), map = isoScan.map;
+    var blocks = [], warns = [], rows = [], oks = 0;
+    ISO_RULES.forEach(function (r) {
+      var active = r.kind === 'uefi' ? need.uefi
+        : r.kind === 'bios' ? need.bios
+        : true;
+      var found = isoHas(map, r);
+      var status, cls, note = r.why;
+      if (!active) {
+        status = '不适用'; cls = 'info';
+        note = r.kind === 'uefi' ? '当前选了仅 BIOS 引导，用不到 UEFI 镜像' :
+          r.kind === 'bios' ? '当前选了仅 UEFI 或 arm64，用不到 isolinux' : r.why;
+      } else if (found) {
+        status = '通过'; cls = 'ok'; oks++;
+        if (r.size && map[found]) note = r.why + '（实际 ' + fmtSize(map[found].size) + '）';
+        if (r.size && map[found] && map[found].size < 50 * 1024 * 1024) {
+          status = '偏小'; cls = 'warn';
+          note = r.why + '（只有 ' + fmtSize(map[found].size) + '，正常应有几百 MB，像空壳）';
+          warns.push(r.name);
+        }
+      } else if (r.kind === 'block' || r.kind === 'uefi' || r.kind === 'bios') {
+        status = '阻断'; cls = 'bad';
+        blocks.push(r.name);
+      } else if (r.kind === 'warn') {
+        status = '提醒'; cls = 'warn';
+        warns.push(r.name);
+      } else {
+        status = '可缺'; cls = 'info';
+      }
+      rows.push('<tr><td class="mono">' + esc(r.name) + '</td><td><span class="tag ' + cls + '">' + status + '</span></td><td>' + esc(note) + '</td></tr>');
+    });
+    // Debian 结构提示
+    var isDebian = isoHas(map, { path: 'live/filesystem.squashfs' });
+    if (isDebian) {
+      rows.push('<tr><td class="mono">live/ 结构</td><td><span class="tag warn">注意</span></td><td>这套树是 Debian 结构（live/），生成脚本里所有 casper 路径要换成 live</td></tr>');
+    }
+    tb.innerHTML = rows.join('');
+    box.style.display = '';
+    $('#isoCheckStat').textContent = isoScan.count + ' 个文件 · ' + fmtSize(isoScan.total);
+    if (blocks.length) {
+      sum.innerHTML = '<div class="note warn"><b>先别生成：</b>缺 ' + blocks.length + ' 项必需文件（' +
+        esc(blocks.slice(0, 4).join('、')) + (blocks.length > 4 ? ' 等' : '') +
+        '）。补齐或换一个完整解开的目录再来；现在点「生成脚本」是不让点的。</div>';
+      $('#isoGen').disabled = true;
+    } else {
+      sum.innerHTML = '<div class="note"><b>可以生成：</b>必需文件齐全（' + oks + ' 项通过' +
+        (warns.length ? '，' + warns.length + ' 项提醒：' + esc(warns.slice(0, 3).join('、')) + (warns.length > 3 ? ' 等' : '') : '') +
+        '）。</div>';
+      $('#isoGen').disabled = false;
+    }
+    // 用 .disk/info 第一行给个卷标建议
+    var chips = $('#isoLabelChips');
+    chips.innerHTML = '';
+    if (map['.disk/info']) {
+      map['.disk/info'].text().then(function (t) {
+        var line = (t || '').split('\n')[0].trim().slice(0, 32);
+        if (!line) return;
+        chips.innerHTML = '<button class="btn mini" id="isoUseLabel">用 .disk/info 的卷标：' + esc(line) + '</button>';
+        $('#isoUseLabel').addEventListener('click', function () {
+          $('#isoVol').value = line.toUpperCase();
+          flash(this, '已填入');
+        });
+      }).catch(function () { });
+    }
+  }
+  function runIsoScan(files) {
+    isoScan = normalizeIsoMap(files);
+    renderIsoCheck();
+    if (!isoScan) return;
+    var blocked = $$('#isoCheckTbody .tag.bad').length;
+    recordRun({
+      mod: 'iso',
+      title: blocked ? '核对未通过：缺 ' + blocked + ' 项必需文件' : '核对通过：ISO 目录可用',
+      detail: isoScan.count + ' 个文件 · ' + fmtSize(isoScan.total)
+    });
+  }
+  $('#isoCheckPick').addEventListener('click', function () { $('#isoCheckInput').click(); });
+  $('#isoCheckInput').addEventListener('change', function (e) {
+    runIsoScan(e.target.files);
+    e.target.value = '';
+  });
+  $('#isoCheckClear').addEventListener('click', function () {
+    isoScan = null; renderIsoCheck();
+  });
+  ['#isoBoot', '#isoArch'].forEach(function (sel) {
+    $(sel).addEventListener('change', function () { if (isoScan) renderIsoCheck(); });
+  });
+  // 拖拽目录进镜像页也能扫
+  (function () {
+    var zone = $('#isoCheckSummary');
+    zone.addEventListener('dragover', function (e) { e.preventDefault(); });
+    zone.addEventListener('drop', async function (e) {
+      e.preventDefault();
+      var items = e.dataTransfer.items;
+      if (!items || !items.length || !items[0].webkitGetAsEntry) return;
+      var all = [];
+      var walk = function (entry, path) {
+        return new Promise(function (res) {
+          if (entry.isFile) {
+            entry.file(function (f) {
+              // 伪造 webkitRelativePath 交给统一归一化
+              try { Object.defineProperty(f, 'webkitRelativePath', { value: path + f.name }); } catch (err) { }
+              all.push(f); res();
+            }, function () { res(); });
+          } else {
+            var rd = entry.createReader();
+            var readAll = function () {
+              rd.readEntries(async function (ents) {
+                if (!ents.length) return res();
+                for (var i = 0; i < ents.length; i++) await walk(ents[i], path + entry.name + '/');
+                readAll();
+              });
+            };
+            readAll();
+          }
+        });
+      };
+      for (var i = 0; i < items.length; i++) {
+        var en = items[i].webkitGetAsEntry && items[i].webkitGetAsEntry();
+        if (en) await walk(en, '');
+      }
+      if (all.length) runIsoScan(all);
+    });
+  })();
 
   /* ---------------- 文本对比 ---------------- */
   function diffLines(aText, bText, ignoreWs) {

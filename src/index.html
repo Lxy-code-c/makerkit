@@ -189,7 +189,22 @@ __CSS__
       <!-- ---------- 镜像流水线 ---------- -->
       <section class="view" id="v-iso">
         <div class="card">
-          <h3>生成镜像构建脚本</h3>
+          <h3>第 1 步 · 核对解开的 ISO 目录</h3>
+          <p class="hint">选一次目录，工具在本地把你解开的镜像树整个扫一遍：<span class="mono">casper/</span>、<span class="mono">.disk/</span>、<span class="mono">boot/grub/</span>、<span class="mono">isolinux/</span> 里的关键文件齐不齐。<b>有阻断项时不会让你生成脚本</b>，免得打出来一个起不动的 ISO。</p>
+          <div class="row">
+            <button class="btn primary" id="isoCheckPick">选择 ISO 根目录</button>
+            <button class="btn ghost" id="isoCheckClear">清除</button>
+            <span class="tag" id="isoCheckStat">还没核对</span>
+          </div>
+          <input type="file" id="isoCheckInput" webkitdirectory directory multiple hidden>
+          <div id="isoCheckSummary"></div>
+          <div class="scroll" id="isoCheckList" style="display:none;margin-top:12px">
+            <table><thead><tr><th style="width:34%">检查项</th><th style="width:12%">状态</th><th>说明</th></tr></thead><tbody id="isoCheckTbody"></tbody></table>
+          </div>
+          <div class="row" id="isoLabelChips" style="margin-top:10px"></div>
+        </div>
+        <div class="card">
+          <h3>第 2 步 · 生成镜像构建脚本</h3>
           <p class="hint">这是给 Ubuntu 场景版 ISO 用的：填好参数，直接生成 <span class="mono">.sh</span> 脚本，里面是 <span class="mono">mksquashfs + xorriso</span> 的标准写法，还会自动带上校验值和体积检查。</p>
           <div class="grid2">
             <div class="field"><label>工作目录（解开的 ISO 根）</label><input type="text" id="isoSrc" list="dlIsoSrc" value="/home/user/iso-build/custom"><datalist id="dlIsoSrc"></datalist></div>
@@ -443,11 +458,11 @@ mksquashfs root filesystem.squashfs -comp zstd
       <!-- ---------- 关于 ---------- -->
       <section class="view" id="v-about">
         <div class="card">
-          <h3>制作工具包 MakerKit <span class="tag" id="aboutVer">v1.1.0</span></h3>
+          <h3>制作工具包 MakerKit <span class="tag" id="aboutVer">v1.2.0</span></h3>
           <p class="hint">自研的单页工具箱，零第三方依赖、零网络请求。同一份 HTML 分别被 Windows 与 macOS 启动器内嵌，三端功能完全一致。</p>
           <table>
             <tbody>
-              <tr><th style="width:150px">版本</th><td id="aboutVer2">v1.1.0</td></tr>
+              <tr><th style="width:150px">版本</th><td id="aboutVer2">v1.2.0</td></tr>
               <tr><th>当前形态</th><td id="aboutEnv">网页版</td></tr>
               <tr><th>工具数量</th><td>8 个功能模块（校验、压缩、镜像、对比、Markdown、编码、十六进制、改名）</td></tr>
               <tr><th>本机记忆</th><td>最近 10 次任务、用过的镜像目录与输出路径，存在 localStorage，可一键回放与回填</td></tr>

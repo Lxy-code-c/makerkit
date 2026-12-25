@@ -22,7 +22,7 @@ import (
 	"time"
 )
 
-const appVersion = "1.0.0"
+const appVersion = "1.2.0"
 
 //go:embed web/index.html
 var webFS embed.FS

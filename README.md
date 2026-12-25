@@ -12,7 +12,7 @@
 | --- | --- |
 | 校验台 | 批量 SHA-256 / SHA-1 / MD5，导出标准 `SHA256SUMS`，粘贴校验值自动核对 |
 | 压缩打包 | 拖文件与整个文件夹递归打 zip；拆开现成 zip 挑单个导出 |
-| 镜像流水线 | 生成 `mksquashfs + xorriso` 构建脚本（amd64 双引导 / arm64 仅 UEFI） |
+| 镜像流水线 | 先核对解开的 ISO 目录（12 项必需文件、缺项标红拦截生成），再生成 `mksquashfs + xorriso` 构建脚本（amd64 双引导 / arm64 仅 UEFI） |
 | 文本对比 | 逐行 diff + 增删统计 + 相似度 |
 | Markdown | 实时预览，导出独立 HTML |
 | 编码工具箱 | JSON 格式化/排序/转 Go 结构体、Base64、URL、实体、时间戳、行处理 |

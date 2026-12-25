@@ -1,0 +1,45 @@
+# 把单文件网页版发到 GitHub Pages（在线可访问，离线也能直接下载 index.html 用）
+name: 部署网页版到 Pages
+on:
+  push:
+    branches: [master]
+    paths:
+      - 'src/**'
+      - 'build-web.sh'
+      - '.github/workflows/pages.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: 内联打包成单文件
+        run: |
+          chmod +x build-web.sh
+          ./build-web.sh
+          mkdir -p _site
+          cp dist/index.html _site/index.html
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: _site
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4

@@ -42,7 +42,8 @@ cd .. && ./build-mac.sh          # 需要先在 dist/darwin 放好 darwin/arm64 
 
 - Windows 版是 GUI 子系统（双击不弹黑窗），带图标；用完点界面左下角「退出」才真正关闭进程。
 - macOS 版是未签名 `.app`，首次打开需 **Control-点图标 → 打开**。
-- `.dmg` 需要 macOS 的 `hdiutil`，在 Linux 上产不出可挂载的 UDIF 映像，因此交给 GitHub Actions 的 macOS runner 生成。
+- `.dmg` 需要 macOS 的 `hdiutil`，在 Linux 上产不出可挂载的 UDIF 映像，因此由 GitHub Actions 的 macOS runner 生成（Actions → 制作 macOS dmg → Run workflow，产物在 Artifacts）。
+- Release 里的成品命名统一用 `MakerKit-*`，避免部分平台对中文附件名处理不一致。
 
 ## 限制
 

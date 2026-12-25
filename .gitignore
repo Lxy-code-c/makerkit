@@ -1,0 +1,4 @@
+dist/
+assets/screen-*.png
+*.log
+.DS_Store

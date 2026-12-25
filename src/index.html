@@ -1,0 +1,476 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="color-scheme" content="light dark">
+<title>制作工具包 · 一站式开发/镜像/文档工具箱</title>
+<style>
+__CSS__
+</style>
+</head>
+<body>
+<div class="app">
+  <!-- ============ 侧栏 ============ -->
+  <aside class="side">
+    <div class="brand">
+      <div class="logo">制</div>
+      <div><b>制作工具包</b><small>MakerKit · 全部本地运行</small></div>
+    </div>
+    <div class="nav-label">工具</div>
+    <button class="nav" data-go="home"><span class="ico">◎</span><span class="txt">总览</span></button>
+    <button class="nav" data-go="hash"><span class="ico">#</span><span class="txt">校验台</span></button>
+    <button class="nav" data-go="zip"><span class="ico">▤</span><span class="txt">压缩打包</span></button>
+    <button class="nav" data-go="iso"><span class="ico">◉</span><span class="txt">镜像流水线</span></button>
+    <button class="nav" data-go="diff"><span class="ico">⇄</span><span class="txt">文本对比</span></button>
+    <button class="nav" data-go="md"><span class="ico">M</span><span class="txt">Markdown</span></button>
+    <button class="nav" data-go="codec"><span class="ico">{ }</span><span class="txt">编码工具箱</span></button>
+    <button class="nav" data-go="hex"><span class="ico">0x</span><span class="txt">十六进制</span></button>
+    <button class="nav" data-go="rename"><span class="ico">↻</span><span class="txt">批量改名</span></button>
+    <div class="nav-label">关于</div>
+    <button class="nav" data-go="about"><span class="ico">i</span><span class="txt">说明与版本</span></button>
+    <div class="side-foot">
+      <button class="btn mini" id="themeBtn">◐ 深色</button>
+      <button class="btn mini" id="quitBtn" hidden>⏻ 退出</button>
+    </div>
+  </aside>
+
+  <!-- ============ 主区 ============ -->
+  <div class="main">
+    <header class="head">
+      <div>
+        <h1 id="pageTitle">总览</h1>
+        <p id="pageDesc">九个常用小工具，离线可用，不上传任何文件。</p>
+      </div>
+      <div class="spacer"></div>
+      <span class="tag" id="envTag">网页版</span>
+    </header>
+
+    <div class="body">
+
+      <!-- ---------- 总览 ---------- -->
+      <section class="view" id="v-home">
+        <div class="card">
+          <h3>这套工具能干什么</h3>
+          <p class="hint">对标「校验 / 打包 / 镜像 / 文档 / 十六进制」这一整类专业工具链，合并成一个自研小工具，网页、Windows、macOS 三端同一份代码，数据不出本机。</p>
+          <div class="grid3">
+            <div class="card" style="margin:0;box-shadow:none">
+              <h3>① 校验台</h3>
+              <p class="hint" style="margin:0">批量算 SHA-256 / SHA-1 / MD5，导出标准 SHA256SUMS，可粘贴期望值自动核对。</p>
+            </div>
+            <div class="card" style="margin:0;box-shadow:none">
+              <h3>② 压缩打包</h3>
+              <p class="hint" style="margin:0">拖进文件和文件夹直接打 zip，也能拆开现成 zip 看清单、挑单个导出。</p>
+            </div>
+            <div class="card" style="margin:0;box-shadow:none">
+              <h3>③ 镜像流水线</h3>
+              <p class="hint" style="margin:0">选好参数就生成 xorriso / mksquashfs 命令脚本，Ubuntu 场景版 ISO 直接照抄跑。</p>
+            </div>
+            <div class="card" style="margin:0;box-shadow:none">
+              <h3>④ 文本对比</h3>
+              <p class="hint" style="margin:0">两份配置、两份讲义逐行比对，新增删除一眼看出来。</p>
+            </div>
+            <div class="card" style="margin:0;box-shadow:none">
+              <h3>⑤ Markdown</h3>
+              <p class="hint" style="margin:0">左边写 README、右边实时预览，一键导出独立 HTML。</p>
+            </div>
+            <div class="card" style="margin:0;box-shadow:none">
+              <h3>⑥ 编码工具箱</h3>
+              <p class="hint" style="margin:0">JSON 格式化校验、Base64、URL 编解码、实体转义、时间戳、行处理。</p>
+            </div>
+            <div class="card" style="margin:0;box-shadow:none">
+              <h3>⑦ 十六进制</h3>
+              <p class="hint" style="margin:0">看文件底层字节、查 PE 头、找魔数，支持偏移跳转与字节搜索。</p>
+            </div>
+            <div class="card" style="margin:0;box-shadow:none">
+              <h3>⑧ 批量改名</h3>
+              <p class="hint" style="margin:0">规则预览后导出 .bat / .sh 脚本，先看清楚再执行，不改坏原文件。</p>
+            </div>
+            <div class="card" style="margin:0;box-shadow:none">
+              <h3>⑨ 完全离线</h3>
+              <p class="hint" style="margin:0">没有任何外链脚本，拔掉网线照常工作；网页版可直接放 GitHub Pages。</p>
+            </div>
+          </div>
+        </div>
+        <div class="card">
+          <h3>最近任务</h3>
+          <p class="hint">点一条就能回到那个模块，参数一并带回去。记录只存在本机，不上传。</p>
+          <div id="recentList"><div class="empty">还没有记录，随便用一下某个工具就会出现。</div></div>
+          <div class="row" style="margin-top:12px"><button class="btn ghost mini" id="recentClear">清空记录</button></div>
+        </div>
+        <div class="card">
+          <h3>运行环境</h3>
+          <div class="kpi">
+            <div><small>版本</small><b id="kpiVer">—</b></div>
+            <div><small>运行形态</small><b id="kpiEnv">—</b></div>
+            <div><small>浏览器内核</small><b id="kpiUA">—</b></div>
+            <div><small>压缩能力</small><b id="kpiZip">—</b></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ---------- 校验台 ---------- -->
+      <section class="view" id="v-hash">
+        <div class="card">
+          <h3>选择文件</h3>
+          <p class="hint">文件只在本地读取，不会上传。大文件需要几十秒，进度条会告诉你到哪了。</p>
+          <div class="row">
+            <button class="btn primary" id="hashPickFiles">选择文件</button>
+            <button class="btn" id="hashPickDir">选择整个文件夹</button>
+            <button class="btn ghost" id="hashClear">清空</button>
+            <label class="row" style="gap:6px;color:var(--muted);font-size:12.5px"><input type="checkbox" id="hashMore" checked style="width:auto"> 同时算 SHA-1 与 MD5</label>
+          </div>
+          <input type="file" id="hashFileInput" multiple hidden>
+          <input type="file" id="hashDirInput" webkitdirectory directory multiple hidden>
+          <div class="bar" style="margin-top:14px"><i id="hashBar"></i></div>
+          <div class="note" id="hashStat">还没有文件。</div>
+          <div class="scroll" style="margin-top:12px;display:none" id="hashTableWrap">
+            <table>
+              <thead><tr><th>文件</th><th>大小</th><th>SHA-256</th><th>SHA-1</th><th>MD5</th><th></th></tr></thead>
+              <tbody id="hashTbody"></tbody>
+            </table>
+          </div>
+          <div class="row" style="margin-top:12px">
+            <button class="btn" id="hashCopySums" disabled>复制 SHA256SUMS</button>
+            <button class="btn" id="hashSaveSums" disabled>下载 SHA256SUMS.txt</button>
+            <button class="btn" id="hashSaveJson" disabled>导出校验报告 (JSON)</button>
+          </div>
+        </div>
+        <div class="card">
+          <h3>核对校验值</h3>
+          <p class="hint">把官网/发布页给的校验值整段粘进来（支持 <span class="mono">sha256sum</span> 那种「哈希 + 文件名」格式，也支持只贴哈希），自动比对上面已算出的结果。</p>
+          <div class="field">
+            <textarea id="hashExpect" placeholder="3f786850e387550fdab836ed7e6dc881de23001b  ubuntu-24.04.iso"></textarea>
+          </div>
+          <div class="row"><button class="btn primary" id="hashVerify">开始核对</button><span class="tag" id="hashVerifyTag" hidden></span></div>
+          <div id="hashVerifyOut"></div>
+        </div>
+        <div class="card">
+          <h3>只算一段文本</h3>
+          <div class="field"><textarea id="hashTextIn" style="min-height:90px" placeholder="粘一段文字，立刻出三种哈希"></textarea></div>
+          <div class="field"><label>结果</label><pre class="code" id="hashTextOut" style="max-height:none">—</pre></div>
+        </div>
+      </section>
+
+      <!-- ---------- 压缩打包 ---------- -->
+      <section class="view" id="v-zip">
+        <div class="card">
+          <h3>打包成 zip</h3>
+          <p class="hint">可以拖文件，也可以拖整个文件夹（含子目录），按原目录结构打进去。压缩走浏览器原生 deflate，不联网。</p>
+          <div class="drop" id="zipDrop"><b>把文件或文件夹拖到这里</b><small>或点击选择：文件支持多选，文件夹会递归</small></div>
+          <input type="file" id="zipFileInput" multiple hidden>
+          <input type="file" id="zipDirInput" webkitdirectory directory multiple hidden>
+          <div class="row" style="margin-top:12px">
+            <button class="btn" id="zipPickFiles">添加文件</button>
+            <button class="btn" id="zipPickDir">添加文件夹</button>
+            <button class="btn ghost" id="zipClear">清空清单</button>
+          </div>
+          <div class="field" style="margin-top:14px">
+            <label>压缩包文件名</label>
+            <input type="text" id="zipName" value="打包结果.zip" placeholder="xxx.zip">
+          </div>
+          <div class="row"><button class="btn primary" id="zipBuild" disabled>开始打包并下载</button><span class="tag" id="zipStat">清单为空</span></div>
+          <div class="scroll" id="zipList" style="display:none;margin-top:12px">
+            <table><thead><tr><th>路径</th><th>大小</th><th></th></tr></thead><tbody id="zipTbody"></tbody></table>
+          </div>
+        </div>
+        <div class="card">
+          <h3>拆开 zip</h3>
+          <p class="hint">看清包里到底有什么，挑需要的那几个单独取出。支持 deflate / store 两种压缩方式，加密包不支持。</p>
+          <div class="row"><button class="btn primary" id="unzipPick">选择 zip 文件</button><span class="tag" id="unzipStat">未选择</span></div>
+          <input type="file" id="unzipInput" accept=".zip" hidden>
+          <div class="scroll" id="unzipList" style="display:none;margin-top:12px">
+            <table><thead><tr><th>条目</th><th>原始大小</th><th>压缩后</th><th></th></tr></thead><tbody id="unzipTbody"></tbody></table>
+          </div>
+          <div class="row" style="margin-top:12px"><button class="btn" id="unzipAll" hidden>全部解出（逐个下载）</button></div>
+        </div>
+      </section>
+
+      <!-- ---------- 镜像流水线 ---------- -->
+      <section class="view" id="v-iso">
+        <div class="card">
+          <h3>生成镜像构建脚本</h3>
+          <p class="hint">这是给 Ubuntu 场景版 ISO 用的：填好参数，直接生成 <span class="mono">.sh</span> 脚本，里面是 <span class="mono">mksquashfs + xorriso</span> 的标准写法，还会自动带上校验值和体积检查。</p>
+          <div class="grid2">
+            <div class="field"><label>工作目录（解开的 ISO 根）</label><input type="text" id="isoSrc" list="dlIsoSrc" value="/home/user/iso-build/custom"><datalist id="dlIsoSrc"></datalist></div>
+            <div class="field"><label>输出镜像路径</label><input type="text" id="isoOut" list="dlIsoOut" value="/home/user/iso-build/ubuntu-scene-amd64.iso"><datalist id="dlIsoOut"></datalist></div>
+            <div class="field"><label>卷标（32 字符内）</label><input type="text" id="isoVol" value="UBUNTU-SCENE" maxlength="32"></div>
+            <div class="field"><label>目标架构</label>
+              <select id="isoArch"><option value="amd64">amd64（x86_64）</option><option value="arm64">arm64（Apple 芯片 / 开发板）</option></select>
+            </div>
+            <div class="field"><label>引导方式</label>
+              <select id="isoBoot">
+                <option value="both">BIOS + UEFI 双引导（推荐，兼容老机器）</option>
+                <option value="uefi">仅 UEFI（体积小一点）</option>
+                <option value="bios">仅 BIOS（极老设备）</option>
+              </select>
+            </div>
+            <div class="field"><label>squashfs 压缩</label>
+              <select id="isoComp">
+                <option value="zstd">zstd（快，推荐）</option>
+                <option value="xz">xz（体积最小，慢）</option>
+                <option value="gzip">gzip（最兼容）</option>
+              </select>
+            </div>
+            <div class="field"><label>额外参数</label>
+              <select id="isoExtra">
+                <option value="none">不加</option>
+                <option value="live">Live 系统可写内存盘</option>
+                <option value="debug">带调试输出</option>
+              </select>
+            </div>
+            <div class="field"><label>脚本风格</label>
+              <select id="isoStyle"><option value="bash">bash（Ubuntu / WSL）</option><option value="cmd">Windows 提示（只给命令清单）</option></select>
+            </div>
+          </div>
+          <div class="row" id="isoPathChips" style="margin:2px 0 10px"></div>
+          <div class="row"><button class="btn primary" id="isoGen">生成脚本</button><button class="btn" id="isoCopy" disabled>复制</button><button class="btn" id="isoSave" disabled>下载 .sh</button></div>
+          <pre class="code" id="isoOutCode" style="margin-top:14px">点「生成脚本」看结果。</pre>
+          <div class="note warn"><b>注意：</b>xorriso 打包必须保留 <span class="mono">.disk/</span>、<span class="mono">casper/</span>、<span class="mono">EFI/</span> 里的原引导文件，改完 squashfs 不要重新生成引导区，否则机器起不来。</div>
+        </div>
+      </section>
+
+      <!-- ---------- 文本对比 ---------- -->
+      <section class="view" id="v-diff">
+        <div class="card">
+          <h3>两份文本逐行对比</h3>
+          <p class="hint">适合比对两版 <span class="mono">grub.cfg</span>、两份讲义稿、两次题库改动。超大文件（几千行以上）会自动降级为逐段比对。</p>
+          <div class="split">
+            <div class="field"><label>原版（旧）</label><textarea id="diffA" placeholder="粘贴旧内容"></textarea></div>
+            <div class="field"><label>新版（新）</label><textarea id="diffB" placeholder="粘贴新内容"></textarea></div>
+          </div>
+          <div class="row"><button class="btn primary" id="diffRun">开始对比</button><button class="btn" id="diffSwap">左右交换</button><button class="btn ghost" id="diffClear">清空</button>
+            <label class="row" style="gap:6px;color:var(--muted);font-size:12.5px"><input type="checkbox" id="diffIgnoreWs" style="width:auto"> 忽略行首尾空白</label>
+          </div>
+          <div class="kpi" id="diffKpi" hidden>
+            <div><small>新增行</small><b id="diffAdd">0</b></div>
+            <div><small>删除行</small><b id="diffDel">0</b></div>
+            <div><small>相同行</small><b id="diffSame">0</b></div>
+            <div><small>相似度</small><b id="diffRate">0%</b></div>
+          </div>
+          <div class="diff" id="diffOut" style="margin-top:12px"></div>
+        </div>
+      </section>
+
+      <!-- ---------- Markdown ---------- -->
+      <section class="view" id="v-md">
+        <div class="card">
+          <h3>Markdown 编辑与导出</h3>
+          <p class="hint">支持标题、列表、代码块、引用、表格、加粗斜体行内代码、链接、分隔线。写 README、项目说明、进度报告够用。</p>
+          <div class="split">
+            <div class="field"><label>编辑</label><textarea id="mdIn" style="min-height:420px"># 制作工具包 MakerKit
+
+把常用的 **校验、打包、镜像、文档** 小工具合成一个，网页 / Windows / macOS 三端同一份代码。
+
+## 能做的事
+
+- 批量算哈希，导出 `SHA256SUMS`
+- 拖文件直接打 zip
+- 生成 `xorriso` 镜像构建脚本
+- 两份配置逐行对比
+
+> 全部在本地运行，不联网、不上传。
+
+```bash
+mksquashfs root filesystem.squashfs -comp zstd
+```
+
+| 平台 | 形态 |
+| --- | --- |
+| Windows | 双击 exe |
+| macOS | 拖进应用程序 |
+| 网页 | 直接打开 html |
+
+---
+
+写完点右上角「导出 HTML」就能单独发布。</textarea></div>
+            <div class="field"><label>预览</label><div class="md-preview" id="mdOut"></div></div>
+          </div>
+          <div class="row"><button class="btn primary" id="mdExport">导出 HTML 文件</button><button class="btn" id="mdCopyHtml">复制 HTML 源码</button><button class="btn ghost" id="mdClear">清空</button></div>
+        </div>
+      </section>
+
+      <!-- ---------- 编码工具箱 ---------- -->
+      <section class="view" id="v-codec">
+        <div class="card">
+          <h3>编解码与文本处理</h3>
+          <div class="tabs" id="codecTabs">
+            <button class="tab on" data-pane="json">JSON</button>
+            <button class="tab" data-pane="b64">Base64</button>
+            <button class="tab" data-pane="url">URL</button>
+            <button class="tab" data-pane="ent">HTML 实体</button>
+            <button class="tab" data-pane="ts">时间戳</button>
+            <button class="tab" data-pane="line">行处理</button>
+          </div>
+
+          <div class="toolpane on" id="pane-json">
+            <div class="split">
+              <div class="field"><label>原始 JSON</label><textarea id="jsonIn" placeholder='{"name":"makerkit","ver":"1.0.0"}'></textarea></div>
+              <div class="field"><label>结果</label><textarea id="jsonOut" readonly></textarea></div>
+            </div>
+            <div class="row">
+              <button class="btn primary" data-json="fmt2">格式化（2 空格）</button>
+              <button class="btn" data-json="fmt4">格式化（4 空格）</button>
+              <button class="btn" data-json="min">压缩成一行</button>
+              <button class="btn" data-json="sort">键名排序</button>
+              <button class="btn" data-json="ts2go">转 Go 结构体</button>
+              <span class="tag" id="jsonTag" hidden></span>
+            </div>
+          </div>
+
+          <div class="toolpane" id="pane-b64">
+            <div class="split">
+              <div class="field"><label>原文</label><textarea id="b64In" placeholder="要编码的文字"></textarea></div>
+              <div class="field"><label>Base64</label><textarea id="b64Out" placeholder="要解码的 Base64"></textarea></div>
+            </div>
+            <div class="row">
+              <button class="btn primary" id="b64Enc">原文 → Base64</button>
+              <button class="btn" id="b64Dec">Base64 → 原文</button>
+              <button class="btn" id="b64UrlEnc">URL 安全编码</button>
+              <button class="btn ghost" id="b64Clear">清空</button>
+            </div>
+            <div class="note">中文按 UTF-8 处理，解出来的乱码通常是输入不是合法 Base64，而不是编码问题。</div>
+          </div>
+
+          <div class="toolpane" id="pane-url">
+            <div class="split">
+              <div class="field"><label>原文 / URL</label><textarea id="urlIn" placeholder="https://例子.com/路径?q=中文"></textarea></div>
+              <div class="field"><label>结果</label><textarea id="urlOut" readonly></textarea></div>
+            </div>
+            <div class="row">
+              <button class="btn primary" id="urlEnc">编码（encodeURIComponent）</button>
+              <button class="btn" id="urlDec">解码</button>
+              <button class="btn" id="urlEnc2">整条 URL 编码</button>
+              <button class="btn" id="urlParse">拆解查询参数</button>
+            </div>
+          </div>
+
+          <div class="toolpane" id="pane-ent">
+            <div class="split">
+              <div class="field"><label>原文</label><textarea id="entIn" placeholder="<b>加粗</b> & 符号"></textarea></div>
+              <div class="field"><label>结果</label><textarea id="entOut" readonly></textarea></div>
+            </div>
+            <div class="row"><button class="btn primary" id="entEnc">转义</button><button class="btn" id="entDec">反转义</button></div>
+          </div>
+
+          <div class="toolpane" id="pane-ts">
+            <div class="split">
+              <div class="field"><label>时间戳 / 日期字符串</label><textarea id="tsIn" style="min-height:110px" placeholder="1766500000 或 2026-12-25 08:30:00"></textarea></div>
+              <div class="field"><label>换算结果</label><textarea id="tsOut" readonly style="min-height:110px"></textarea></div>
+            </div>
+            <div class="row"><button class="btn primary" id="tsRun">换算</button><button class="btn" id="tsNow">现在的时间</button></div>
+          </div>
+
+          <div class="toolpane" id="pane-line">
+            <div class="split">
+              <div class="field"><label>输入</label><textarea id="lineIn" placeholder="一行一条，可带空格"></textarea></div>
+              <div class="field"><label>结果</label><textarea id="lineOut" readonly></textarea></div>
+            </div>
+            <div class="row">
+              <button class="btn primary" data-line="dedupe">去重</button>
+              <button class="btn" data-line="sort">排序</button>
+              <button class="btn" data-line="sortnum">按数字排序</button>
+              <button class="btn" data-line="trim">去首尾空白</button>
+              <button class="btn" data-line="empty">删空行</button>
+              <button class="btn" data-line="number">加序号</button>
+              <button class="btn" data-line="rev">反转顺序</button>
+              <button class="btn" data-line="join">合并成一行</button>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ---------- 十六进制 ---------- -->
+      <section class="view" id="v-hex">
+        <div class="card">
+          <h3>查看文件字节</h3>
+          <p class="hint">看文件头（魔数）、查 PE 的 Subsystem、确认 zip 里的 ID3 之类都靠这个。默认只读开头 4KB，可以调。</p>
+          <div class="row">
+            <button class="btn primary" id="hexPick">选择文件</button>
+            <input type="file" id="hexInput" hidden>
+            <span class="tag" id="hexStat">未选择</span>
+          </div>
+          <div class="grid3" style="margin-top:14px">
+            <div class="field"><label>起始偏移（支持 0x）</label><input type="text" id="hexOff" value="0"></div>
+            <div class="field"><label>读取长度（字节）</label><input type="number" id="hexLen" value="4096" min="16" step="16"></div>
+            <div class="field"><label>每行字节数</label><select id="hexPer"><option>8</option><option selected>16</option><option>32</option></select></div>
+          </div>
+          <div class="row"><button class="btn" id="hexRun">读取</button><button class="btn ghost" id="hexPrev">← 上一屏</button><button class="btn ghost" id="hexNext">下一屏 →</button></div>
+          <div class="hex" id="hexOut" style="margin-top:12px">还没选文件。</div>
+        </div>
+        <div class="card">
+          <h3>在文件里找字节</h3>
+          <div class="row">
+            <input type="text" id="hexFind" placeholder="要搜的文字，如 ID3、PK、ustar" style="max-width:320px">
+            <button class="btn" id="hexFindBtn">搜索</button>
+          </div>
+          <div id="hexFindOut" style="margin-top:10px"></div>
+        </div>
+      </section>
+
+      <!-- ---------- 批量改名 ---------- -->
+      <section class="view" id="v-rename">
+        <div class="card">
+          <h3>批量改名（先预览，再出脚本）</h3>
+          <p class="hint">网页里不能直接改磁盘上的文件名，所以这里的安全做法是：预览新名字，然后导出 <span class="mono">.bat</span> / <span class="mono">.sh</span> 脚本放到那个文件夹里双击执行——看清楚再动手，改错了也好回滚。</p>
+          <div class="row">
+            <button class="btn primary" id="rnPick">选择文件</button>
+            <input type="file" id="rnInput" multiple hidden>
+            <button class="btn ghost" id="rnClear">清空</button>
+          </div>
+          <div class="grid3" style="margin-top:14px">
+            <div class="field"><label>加前缀</label><input type="text" id="rnPrefix" placeholder="如 六上_"></div>
+            <div class="field"><label>加后缀（扩展名前）</label><input type="text" id="rnSuffix" placeholder="如 _final"></div>
+            <div class="field"><label>查找</label><input type="text" id="rnFind" placeholder="要替换的内容"></div>
+            <div class="field"><label>替换为</label><input type="text" id="rnRep" placeholder="留空即删除"></div>
+            <div class="field"><label>加序号</label>
+              <select id="rnNum"><option value="none">不加</option><option value="suffix">末尾加 _001</option><option value="prefix">开头加 001_</option></select>
+            </div>
+            <div class="field"><label>序号起始 / 位数</label>
+              <div class="row tight"><input type="number" id="rnStart" value="1" style="width:90px"><input type="number" id="rnPad" value="3" style="width:90px"></div>
+            </div>
+            <div class="field"><label>扩展名</label><select id="rnExt"><option value="keep">保持不变</option><option value="lower">转小写</option><option value="upper">转大写</option></select></div>
+            <div class="field"><label>空格处理</label><select id="rnSpace"><option value="keep">保留</option><option value="dash">换成短横线</option><option value="under">换成下划线</option><option value="drop">删掉</option></select></div>
+            <div class="field"><label>脚本类型</label><select id="rnShell"><option value="bat">Windows（.bat）</option><option value="sh">macOS / Linux（.sh）</option></select></div>
+          </div>
+          <div class="row"><button class="btn primary" id="rnPreview" disabled>生成预览</button><button class="btn" id="rnExport" disabled>导出改名脚本</button><span class="tag" id="rnStat">未选择文件</span></div>
+          <div class="scroll" id="rnList" style="display:none;margin-top:12px">
+            <table><thead><tr><th>原名</th><th>新名</th></tr></thead><tbody id="rnTbody"></tbody></table>
+          </div>
+        </div>
+      </section>
+
+      <!-- ---------- 关于 ---------- -->
+      <section class="view" id="v-about">
+        <div class="card">
+          <h3>制作工具包 MakerKit <span class="tag" id="aboutVer">v1.1.0</span></h3>
+          <p class="hint">自研的单页工具箱，零第三方依赖、零网络请求。同一份 HTML 分别被 Windows 与 macOS 启动器内嵌，三端功能完全一致。</p>
+          <table>
+            <tbody>
+              <tr><th style="width:150px">版本</th><td id="aboutVer2">v1.1.0</td></tr>
+              <tr><th>当前形态</th><td id="aboutEnv">网页版</td></tr>
+              <tr><th>工具数量</th><td>8 个功能模块（校验、压缩、镜像、对比、Markdown、编码、十六进制、改名）</td></tr>
+              <tr><th>本机记忆</th><td>最近 10 次任务、用过的镜像目录与输出路径，存在 localStorage，可一键回放与回填</td></tr>
+              <tr><th>数据处理</th><td>全部在浏览器本地完成，无任何上传与埋点</td></tr>
+              <tr><th>桌面版</th><td>启动后本机 <span class="mono">127.0.0.1</span> 起一个只监听回环的小服务，用完点左下角「退出」即可彻底关闭</td></tr>
+              <tr><th>快捷键</th><td><span class="mono">Alt+1…8</span> 切模块，<span class="mono">Alt+D</span> 切深浅色</td></tr>
+            </tbody>
+          </table>
+          <div class="row" style="margin-top:14px">
+            <button class="btn" id="aboutReset">清空本地偏好</button>
+          </div>
+        </div>
+        <div class="card">
+          <h3>为什么把它做成一个</h3>
+          <p class="hint" style="margin:0">原来要装校验、打包、镜像、对比、十六进制五六套软件，每套都要单独更新、单独找下载地址、还可能带捆绑。合成一个 HTML 之后：文件小、离线能用、界面统一，改一处三端同步。</p>
+        </div>
+      </section>
+
+    </div>
+  </div>
+</div>
+<script>
+__JS__
+</script>
+</body>
+</html>

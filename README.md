@@ -1,5 +1,8 @@
 # 制作工具包 MakerKit
 
+**在线直接用：<https://lxy-code-c.github.io/makerkit/>**（也可以直接下载单文件 `index.html` 离线打开）
+成品下载：<https://github.com/Lxy-code-c/makerkit/releases>
+
 把常用的「校验 / 打包 / 镜像 / 文档 / 十六进制」几类小工具合成一个自研小工具。
 **同一份单文件 HTML**，网页、Windows、macOS 三端功能完全一致，全部离线运行、零第三方依赖、不联网、不上传任何文件。
 

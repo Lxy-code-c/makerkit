@@ -1082,7 +1082,7 @@ mksquashfs root filesystem.squashfs -comp zstd
   }
   $('#quitBtn').addEventListener('click', function () {
     if (!confirm('确定关闭制作工具包？本页面会随之退出。')) return;
-    fetch('/api/shutdown', { method: 'POST' }).catch(function () { });
+    fetch('/api/shutdown', { method: 'POST', headers: { 'X-MakerKit': '1' } }).catch(function () { });
     setTimeout(function () { document.body.innerHTML = '<div style="padding:60px;text-align:center;font-family:sans-serif"><h2>已退出</h2><p>制作工具包已关闭，可以关掉这个标签页了。</p></div>'; }, 300);
   });
 
@@ -1834,7 +1834,14 @@ mksquashfs root filesystem.squashfs -comp zstd
       s = s.replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>');
       s = s.replace(/(^|[^*])\*([^*]+)\*/g, '$1<em>$2</em>');
       s = s.replace(/~~([^~]+)~~/g, '<del>$1</del>');
-      s = s.replace(/\[([^\]]+)\]\(([^)\s]+)\)/g, '<a href="$2" target="_blank" rel="noopener">$1</a>');
+      s = s.replace(/\[([^\]]+)\]\(([^)\s]+)\)/g, function (_, text, href) {
+        // 只放行 http(s)/mailto 与相对地址：javascript:、data: 这类一旦粘进预览框，
+        // 点一下就变成「在本机页面里跑脚本」，没必要给这个口子。
+        if (/^(https?:|mailto:|#|\/|\.)/i.test(href)) {
+          return '<a href="' + href + '" target="_blank" rel="noopener">' + text + '</a>';
+        }
+        return text;
+      });
       return s;
     }
     function closeList() { if (listType) { out.push('</' + listType + '>'); listType = null; } }

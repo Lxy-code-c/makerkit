@@ -22,7 +22,7 @@ import (
 	"time"
 )
 
-const appVersion = "1.2.0"
+const appVersion = "1.2.1"
 
 //go:embed web/index.html
 var webFS embed.FS
@@ -53,8 +53,27 @@ func main() {
 	ln, port := listen()
 	url := fmt.Sprintf("http://127.0.0.1:%d/", port)
 
+	// guard 只放行「浏览器直接访问 127.0.0.1:端口」的请求：
+	// 1) Host 必须是本机回环地址 —— 挡 DNS rebinding（evil.com 解析到 127.0.0.1 后
+	//    用同源身份读本机服务）；
+	// 2) 敏感接口（/api/shutdown）另外要求一个自定义请求头 —— 跨站页面发不出这个头，
+	//    浏览器会先发预检、预检必然失败，于是再也无法用一条 <form>/fetch 把程序关掉。
+	guard := func(next http.HandlerFunc, needHeader bool) http.HandlerFunc {
+		return func(w http.ResponseWriter, r *http.Request) {
+			if !loopbackHost(r.Host) {
+				http.Error(w, "forbidden", http.StatusForbidden)
+				return
+			}
+			if needHeader && r.Header.Get("X-MakerKit") != "1" {
+				http.Error(w, "forbidden", http.StatusForbidden)
+				return
+			}
+			next(w, r)
+		}
+	}
+
 	mux := http.NewServeMux()
-	mux.HandleFunc("/", func(w http.ResponseWriter, r *http.Request) {
+	mux.HandleFunc("/", guard(func(w http.ResponseWriter, r *http.Request) {
 		if r.URL.Path != "/" {
 			http.NotFound(w, r)
 			return
@@ -62,8 +81,8 @@ func main() {
 		w.Header().Set("Content-Type", "text/html; charset=utf-8")
 		w.Header().Set("Cache-Control", "no-store")
 		io.WriteString(w, string(page))
-	})
-	mux.HandleFunc("/api/shutdown", func(w http.ResponseWriter, r *http.Request) {
+	}, false))
+	mux.HandleFunc("/api/shutdown", guard(func(w http.ResponseWriter, r *http.Request) {
 		if r.Method != http.MethodPost {
 			http.Error(w, "仅支持 POST", http.StatusMethodNotAllowed)
 			return
@@ -72,10 +91,10 @@ func main() {
 		io.WriteString(w, `{"ok":true}`)
 		logger.Println("收到退出请求，准备关闭")
 		go func() { time.Sleep(120 * time.Millisecond); closeOnce() }()
-	})
-	mux.HandleFunc("/api/ping", func(w http.ResponseWriter, r *http.Request) {
+	}, true))
+	mux.HandleFunc("/api/ping", guard(func(w http.ResponseWriter, r *http.Request) {
 		io.WriteString(w, `{"ok":true,"version":"`+appVersion+`"}`)
-	})
+	}, false))
 
 	srv := &http.Server{Handler: mux}
 	go func() {
@@ -98,6 +117,20 @@ func main() {
 	defer cancel()
 	_ = srv.Shutdown(ctx)
 	logger.Println("已退出")
+}
+
+// loopbackHost 判断 Host 头是不是本机回环（含端口），用于防 DNS rebinding。
+func loopbackHost(host string) bool {
+	h := host
+	if i := strings.LastIndex(h, ":"); i >= 0 && !strings.HasSuffix(h, "]") {
+		h = h[:i]
+	}
+	h = strings.Trim(h, "[]")
+	switch strings.ToLower(h) {
+	case "127.0.0.1", "localhost", "::1":
+		return true
+	}
+	return false
 }
 
 func closeOnce() {

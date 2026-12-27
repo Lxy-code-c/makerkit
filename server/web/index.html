@@ -2637,7 +2637,7 @@ mksquashfs root filesystem.squashfs -comp zstd
     { name: '黄（查偏色）', css: '#ffff00', fg: 'rgba(0,0,0,.35)' },
     { name: '灰阶渐变（查色带/断层）', css: 'linear-gradient(90deg,#000,#fff)' },
     { name: '灰阶 16 级（查跳阶）', css: 'linear-gradient(90deg,#000 0 6.25%,#111 6.25% 12.5%,#222 12.5% 18.75%,#333 18.75% 25%,#444 25% 31.25%,#555 31.25% 37.5%,#666 37.5% 43.75%,#777 43.75% 50%,#888 50% 56.25%,#999 56.25% 62.5%,#aaa 62.5% 68.75%,#bbb 68.75% 75%,#ccc 75% 81.25%,#ddd 81.25% 87.5%,#eee 87.5% 93.75%,#fff 93.75%)' },
-    { name: ' 网格对齐（查像素映射）', css: 'repeating-linear-gradient(0deg,#000 0 1px,#fff 1px 2px),repeating-linear-gradient(90deg,#000 0 1px,#fff 1px 2px)' },
+    { name: '网格对齐（查像素映射）', css: 'repeating-linear-gradient(0deg,#000 0 1px,#fff 1px 2px),repeating-linear-gradient(90deg,#000 0 1px,#fff 1px 2px)' },
     { name: '扫描线（查拖影/响应）', css: 'repeating-linear-gradient(90deg,#fff 0 8px,#000 8px 16px)' }
   ];
   function bsOpen(idx) {
@@ -2817,7 +2817,7 @@ mksquashfs root filesystem.squashfs -comp zstd
         btn.disabled = false;
         var cps = (m.cpsHits / 5).toFixed(1);
         $('#bmCpsTip').innerHTML = '结果：<b>' + m.cpsHits + ' 次 / 5 秒 = ' + cps + ' CPS</b>（' +
-          (m.cpsHits >= 100 ? '手速不错，也可能点到了连点宏' : m.cpsHits >= 60 ? '正常手速范围' : '手指有点慢，或设备有触摸延迟') + '）';
+          (m.cpsHits >= 100 ? '很高，也可能点到了连点宏' : m.cpsHits >= 40 ? '正常偏快' : m.cpsHits >= 20 ? '正常手速' : '偏慢，或设备有触摸延迟') + '）';
         recordRun({ mod: 'bench', title: '鼠标 CPS 测试：' + cps + ' CPS', detail: m.cpsHits + ' 次 / 5 秒' });
       }, 1000);
     });

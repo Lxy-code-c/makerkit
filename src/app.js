@@ -1972,7 +1972,7 @@
     if (better) { bench.best[key] = score; mem.bench.best = bench.best; saveMem(); }
     cell.innerHTML = '<b>' + (ok === false ? '—' : score.toLocaleString('en-US')) + '</b>' +
       '<div class="hint" style="margin:2px 0 0">' + esc(raw) + '</div>' +
-      (bench.best[key] != null ? '<div class="hint" style="margin:2px 0 0">本机最佳 ' + bench.best[key].toLocaleString('en-US') + (better ? '（刚刷新）' : '') + '</div>' : '');
+      (bench.best[key] != null ? '<div class="hint" style="margin:2px 0 0">最佳 ' + bench.best[key].toLocaleString('en-US') + (better ? ' ↑' : '') + '</div>' : '');
   }
   function bpCpu1() {
     var btn = $('#bpCpu1'), btn2 = $('#bpAll');

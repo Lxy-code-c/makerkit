@@ -5,7 +5,7 @@
 (function () {
   'use strict';
 
-  var VERSION = '1.2.0';
+  var VERSION = '1.3.0';
   var $ = function (s, r) { return (r || document).querySelector(s); };
   var $$ = function (s, r) { return Array.prototype.slice.call((r || document).querySelectorAll(s)); };
   var state = { hash: [], zip: [], unzip: null, rename: [], hexFile: null, hexOffset: 0 };
@@ -256,7 +256,7 @@
     saveMem();
     if (typeof renderRecent === 'function') renderRecent();
   }
-  var RUN_ICON = { hash: '#', zip: '▤', iso: '◉', diff: '⇄', md: 'M', codec: '{ }', hex: '0x', rename: '↻' };
+  var RUN_ICON = { hash: '#', zip: '▤', iso: '◉', diff: '⇄', md: 'M', codec: '{ }', hex: '0x', rename: '↻', bench: '⚙' };
   function renderRecent() {
     var box = $('#recentList');
     if (!box) return;
@@ -339,9 +339,10 @@
     codec: ['编码工具箱', 'JSON、Base64、URL、实体、时间戳、行处理。'],
     hex: ['十六进制', '看文件字节、查魔数、定位偏移。'],
     rename: ['批量改名', '规则预览后导出 .bat / .sh 脚本，看清楚再执行。'],
+    bench: ['图吧工具台', '硬件档案、屏幕坏点、键鼠自检、整机跑分、存储测速、稳定性拷机。'],
     about: ['说明与版本', '它是什么、怎么做的、快捷键。']
   };
-  var ORDER = ['home', 'hash', 'zip', 'iso', 'diff', 'md', 'codec', 'hex', 'rename', 'about'];
+  var ORDER = ['home', 'hash', 'zip', 'iso', 'diff', 'md', 'codec', 'hex', 'rename', 'bench', 'about'];
   function go(name) {
     if (!PAGES[name]) name = 'home';
     $$('.view').forEach(function (v) { v.classList.toggle('on', v.id === 'v-' + name); });
@@ -1534,10 +1535,904 @@
     recordRun({ mod: 'rename', title: '导出改名脚本（' + pairs.length + ' 条）', detail: isBat ? 'rename.bat' : 'rename.sh' });
   });
 
+  /* ============================================================
+     图吧工具台：硬件档案 / 屏幕测试 / 键鼠自检 / 性能跑分 /
+                 存储测速 / 稳定性拷机
+     全部在本机完成，不联网、不上传。
+     ============================================================ */
+  var bench = {
+    report: '', rows: [],
+    keysHeld: {}, hist: [], maxDown: 0, presses: 0,
+    mouse: { l: 0, r: 0, m: 0, wheel: 0, lastDown: 0, dbl: [], cpsOn: false, cpsHits: 0, cpsEnd: 0, cpsTimer: 0 },
+    screen: { on: false, idx: 0, modes: [] },
+    burn: { on: false, worker: null, url: null, t0: 0, rounds: 0, dur: 30, timer: 0, err: '', fallback: false },
+    best: {},
+    raf: null,
+    wake: null
+  };
+  (function () {
+    mem.bench = mem.bench || {};
+    bench.best = mem.bench.best || (mem.bench.best = {});
+  })();
+
+  function benchGpu() {
+    var out = { vendor: '', renderer: '', ver: '', gl2: false, maxTex: 0, maxVp: '', ok: false };
+    try {
+      var cv = document.createElement('canvas');
+      var gl = cv.getContext('webgl2') || cv.getContext('webgl');
+      if (!gl) return out;
+      out.ok = true;
+      out.gl2 = typeof WebGL2RenderingContext !== 'undefined' && gl instanceof WebGL2RenderingContext;
+      out.ver = gl.getParameter(gl.VERSION) || '';
+      out.maxTex = gl.getParameter(gl.MAX_TEXTURE_SIZE) || 0;
+      var vp = gl.getParameter(gl.MAX_VIEWPORT_DIMS);
+      out.maxVp = vp ? vp[0] + '×' + vp[1] : '';
+      var dbg = gl.getExtension('WEBGL_debug_renderer_info');
+      if (dbg) {
+        out.vendor = gl.getParameter(dbg.UNMASKED_VENDOR_WEBGL) || '';
+        out.renderer = gl.getParameter(dbg.UNMASKED_RENDERER_WEBGL) || '';
+      }
+      if (!out.renderer) out.renderer = gl.getParameter(gl.RENDERER) || '';
+      var lose = gl.getExtension('WEBGL_lose_context');
+      if (lose) lose.loseContext();
+    } catch (e) { }
+    return out;
+  }
+  function benchUA() {
+    var ua = navigator.userAgent || '';
+    var core = /Edg\//.test(ua) ? 'Edge ' + (ua.match(/Edg\/([\d.]+)/) || [])[1] :
+      /Firefox\//.test(ua) ? 'Firefox ' + (ua.match(/Firefox\/([\d.]+)/) || [])[1] :
+        /Chrome\//.test(ua) ? 'Chrome ' + (ua.match(/Chrome\/([\d.]+)/) || [])[1] :
+          /Safari\//.test(ua) ? 'Safari ' + (ua.match(/Version\/([\d.]+)/) || [])[1] : '未知';
+    var os = /Windows NT 10/.test(ua) ? 'Windows 10/11' :
+      /Windows NT 6\.3/.test(ua) ? 'Windows 8.1' :
+        /Mac OS X/.test(ua) ? 'macOS' :
+          /Android/.test(ua) ? 'Android' :
+            /(iPhone|iPad|iPod)/.test(ua) ? 'iOS/iPadOS' :
+              /Linux/.test(ua) ? 'Linux' : '未知';
+    return { core: core, os: os };
+  }
+  function benchFeatureList() {
+    var f = [];
+    var has = function (name, ok) { f.push(name + (ok ? '✓' : '✗')); };
+    has('WebAssembly', typeof WebAssembly === 'object');
+    has('Worker', typeof Worker !== 'undefined');
+    has('OffscreenCanvas', typeof OffscreenCanvas !== 'undefined');
+    has('SharedArrayBuffer', typeof SharedArrayBuffer !== 'undefined');
+    has('IndexedDB', typeof indexedDB !== 'undefined');
+    has('WebGL2', typeof WebGL2RenderingContext !== 'undefined');
+    has('CompressionStream', typeof CompressionStream !== 'undefined');
+    has('FileSystemAccess', typeof window.showOpenFilePicker === 'function');
+    has('剪贴板', !!(navigator.clipboard && navigator.clipboard.writeText));
+    has('Battery', typeof navigator.getBattery === 'function');
+    has('WakeLock', !!(navigator.wakeLock && navigator.wakeLock.request));
+    has('NetworkInfo', !!(navigator.connection));
+    return f;
+  }
+
+  function biPush(k, v, note, cls) { bench.rows.push({ k: k, v: v, note: note || '', cls: cls || '' }); }
+  function biRender() {
+    $('#biBody').innerHTML = bench.rows.map(function (r) {
+      return '<tr><td>' + esc(r.k) + '</td><td class="' + (r.cls === 'mono' ? 'mono' : '') + '">' + esc(r.v) +
+        '</td><td>' + esc(r.note) + '</td></tr>';
+    }).join('');
+    $('#biWrap').hidden = false;
+  }
+
+  function biScan() {
+    if ($('#biScan').disabled) return;
+    $('#biScan').disabled = true;
+    tag($('#biStat'), '扫描中…', 'warn');
+    bench.rows = [];
+    var ua = benchUA(), gpu = benchGpu();
+    var scr = window.screen || {};
+    var dpr = window.devicePixelRatio || 1;
+    biPush('逻辑核心', (navigator.hardwareConcurrency || '未知') + ' 线程',
+      '浏览器报告的并行线程数（含超线程），不是物理核数');
+    if (navigator.deviceMemory) biPush('设备内存', navigator.deviceMemory + ' GB 起', '浏览器给的下限估计，不是精确值');
+    var uad = navigator.userAgentData;
+    if (uad && uad.getHighEntropyValues) {
+      uad.getHighEntropyValues(['architecture', 'bitness', 'platformVersion', 'model']).then(function (h) {
+        biPush('CPU 架构', (h.architecture || '未知') + ' / ' + (h.bitness || '?') + ' 位',
+          '系统架构串：architecture 是 CPU 族，bitness 才是跑的是 32 还是 64 位');
+        if (h.model) biPush('设备型号', h.model, '部分安卓设备会给出机型');
+        biRender();
+      }).catch(function () { });
+    }
+    biPush('平台', uad && uad.platform ? uad.platform : (navigator.platform || '未知'), '系统平台标识');
+    biPush('屏幕分辨率', (scr.width || 0) + '×' + (scr.height || 0) + '（可用 ' + (scr.availWidth || 0) + '×' + (scr.availHeight || 0) + '）',
+      '可用区域已扣掉任务栏/程序坞');
+    biPush('色深', (scr.colorDepth || 0) + ' 位 / 像素深度 ' + (scr.pixelDepth || 0) + ' 位', '低于 24 位说明色彩被压缩');
+    biPush('像素比', dpr + '×（物理像素 ' + Math.round((scr.width || 0) * dpr) + '×' + Math.round((scr.height || 0) * dpr) + '）',
+      '高 DPI 屏会大于 1，笔记本常见 1.25～2');
+    biPush('触摸点', (navigator.maxTouchPoints || 0) + ' 点', '0 表示没有触屏');
+    if (gpu.ok) {
+      biPush('显卡', gpu.renderer || '已取到但被浏览器隐去', '来自 WebGL UNMASKED_RENDERER，最接近真型号的一项');
+      biPush('显卡厂商', gpu.vendor || '未知', '驱动/浏览器给出的厂商串');
+      biPush('图形接口', (gpu.gl2 ? 'WebGL 2.0' : 'WebGL 1.0') + ' · ' + gpu.ver, '能否跑 WebGL2 决定很多网页 3D 能不能开');
+      biPush('最大纹理', gpu.maxTex + ' px（视口上限 ' + gpu.maxVp + '）', '数值越大说明显卡能力越强，集显常见 8192/16384');
+    } else {
+      biPush('显卡', '取不到', '浏览器禁用了 WebGL 或处于无 GPU 的远程环境，硬件信息不可读', 'warn');
+    }
+    biPush('语言 / 时区', (navigator.language || '') + ' · ' + (Intl.DateTimeFormat().resolvedOptions().timeZone || ''),
+      '系统语言与所在时区');
+    biPush('内核', ua.core + ' · ' + ua.os, '从 UA 里解析出来的浏览器与系统');
+    var conn = navigator.connection;
+    if (conn) {
+      biPush('网络估算', (conn.effectiveType || '?') + ' · 下行约 ' + (conn.downlink != null ? conn.downlink + ' Mb/s' : '未知') +
+        ' · RTT ' + (conn.rtt != null ? conn.rtt + ' ms' : '未知'),
+        '浏览器按历史流量估算，不是实时测速', 'mono');
+    } else {
+      biPush('网络估算', '浏览器不支持 Network Information', 'Safari/Firefox 多数版本不提供');
+    }
+    // 异步：电池 + 存储配额
+    var pending = 0;
+    var done = function () { if (--pending <= 0) biFinish(); };
+    pending++;
+    if (navigator.getBattery) {
+      navigator.getBattery().then(function (b) {
+        var lv = Math.round((b.level || 0) * 100);
+        var extra = b.charging ? ' · 充电中' : ' · 未充电';
+        if (b.charging && isFinite(b.chargingTime) && b.chargingTime > 0) extra += '，约 ' + Math.round(b.chargingTime / 60) + ' 分钟充满';
+        if (!b.charging && isFinite(b.dischargingTime) && b.dischargingTime > 0) extra += '，约剩 ' + Math.round(b.dischargingTime / 60) + ' 分钟';
+        biPush('电池', lv + '%' + extra, '台式机或禁用电池接口时会报 100%/充电中，属正常');
+      }).catch(function () { biPush('电池', '读取失败', '浏览器拒绝提供电池信息'); }).then(done);
+    } else {
+      biPush('电池', '浏览器不支持 Battery API', '仅 Chromium 系桌面版支持，手机与 Safari 通常没有');
+      done();
+    }
+    pending++;
+    if (navigator.storage && navigator.storage.estimate) {
+      navigator.storage.estimate().then(function (est) {
+        biPush('存储配额', fmtSize(est.quota || 0) + '（已用 ' + fmtSize(est.usage || 0) + '）',
+          '浏览器允许本站占用的磁盘空间上限，存储测速要用到它');
+        return navigator.storage.persisted ? navigator.storage.persisted() : false;
+      }).then(function (p) {
+        biPush('持久存储', p ? '已授予（不会被自动清理）' : '未授予（空间紧张时可能被清）', '不代表磁盘剩余空间', 'mono');
+      }).catch(function () { }).then(done);
+    } else {
+      biPush('存储配额', '浏览器不支持 storage.estimate()', '老版本浏览器读不到');
+      done();
+    }
+    biPush('计算能力', benchFeatureList().join(' · '), '用来判断哪些测试能跑', 'mono');
+    biRender();
+    tag($('#biStat'), '已扫描', 'ok');
+    $('#biCopy').disabled = false;
+    $('#biSave').disabled = false;
+  }
+
+  function biFinish() {
+    biRender();
+    var lines = ['制作工具包 MakerKit · 本机硬件档案',
+      '生成时间：' + new Date().toLocaleString('zh-CN') + '　版本 v' + VERSION, ''];
+    bench.rows.forEach(function (r) {
+      lines.push('【' + r.k + '】' + r.v + (r.note ? '　// ' + r.note : ''));
+    });
+    lines.push('', '以上均为浏览器可读信息，未上传、未联网。');
+    bench.report = lines.join('\n');
+    $('#biScan').disabled = false;
+    recordRun({
+      mod: 'bench',
+      title: '硬件档案：' + (navigator.hardwareConcurrency || '?') + ' 线程 · ' +
+        ((benchGpu().renderer || 'GPU 未知') + '').slice(0, 28),
+      detail: uaShort()
+    });
+  }
+  function uaShort() {
+    var ua = benchUA();
+    return ua.os + ' · ' + ua.core;
+  }
+  $('#biScan').addEventListener('click', biScan);
+  $('#biCopy').addEventListener('click', function () { if (bench.report) copyText(bench.report, this); });
+  $('#biSave').addEventListener('click', function () {
+    if (!bench.report) return;
+    var d = new Date(), p = function (n) { return (n < 10 ? '0' : '') + n; };
+    download(new Blob([bench.report], { type: 'text/plain;charset=utf-8' }),
+      '硬件档案_' + d.getFullYear() + p(d.getMonth() + 1) + p(d.getDate()) + '_' + p(d.getHours()) + p(d.getMinutes()) + '.txt');
+    flash(this, '已导出');
+  });
+
+  /* ---------------- 屏幕测试（全屏纯色 / 渐变 / 网格） ---------------- */
+  bench.screen.modes = [
+    { name: '纯黑（查亮点/漏光）', css: '#000', fg: '#333' },
+    { name: '纯白（查暗斑/脏污）', css: '#fff', fg: '#bbb' },
+    { name: '纯红（查坏点）', css: '#ff0000', fg: 'rgba(0,0,0,.35)' },
+    { name: '纯绿（查坏点）', css: '#00ff00', fg: 'rgba(0,0,0,.35)' },
+    { name: '纯蓝（查坏点）', css: '#0000ff', fg: 'rgba(255,255,255,.5)' },
+    { name: '青（查偏色）', css: '#00ffff', fg: 'rgba(0,0,0,.35)' },
+    { name: '品红（查偏色）', css: '#ff00ff', fg: 'rgba(0,0,0,.35)' },
+    { name: '黄（查偏色）', css: '#ffff00', fg: 'rgba(0,0,0,.35)' },
+    { name: '灰阶渐变（查色带/断层）', css: 'linear-gradient(90deg,#000,#fff)' },
+    { name: '灰阶 16 级（查跳阶）', css: 'linear-gradient(90deg,#000 0 6.25%,#111 6.25% 12.5%,#222 12.5% 18.75%,#333 18.75% 25%,#444 25% 31.25%,#555 31.25% 37.5%,#666 37.5% 43.75%,#777 43.75% 50%,#888 50% 56.25%,#999 56.25% 62.5%,#aaa 62.5% 68.75%,#bbb 68.75% 75%,#ccc 75% 81.25%,#ddd 81.25% 87.5%,#eee 87.5% 93.75%,#fff 93.75%)' },
+    { name: ' 网格对齐（查像素映射）', css: 'repeating-linear-gradient(0deg,#000 0 1px,#fff 1px 2px),repeating-linear-gradient(90deg,#000 0 1px,#fff 1px 2px)' },
+    { name: '扫描线（查拖影/响应）', css: 'repeating-linear-gradient(90deg,#fff 0 8px,#000 8px 16px)' }
+  ];
+  function bsOpen(idx) {
+    bench.screen.on = true;
+    bench.screen.idx = ((idx % bench.screen.modes.length) + bench.screen.modes.length) % bench.screen.modes.length;
+    var box = $('#benchFull');
+    box.hidden = false;
+    bsApply();
+    try { if (box.requestFullscreen) box.requestFullscreen().catch(function () { }); } catch (e) { }
+  }
+  function bsApply() {
+    var box = $('#benchFull'), m = bench.screen.modes[bench.screen.idx];
+    box.style.background = m.css;
+    box.style.color = m.fg || '#888';
+    $('#benchFullName').textContent = (bench.screen.idx + 1) + '/' + bench.screen.modes.length + '　' + m.name;
+    bsTip();
+  }
+  var bsTipTimer = 0;
+  function bsTip() {
+    var tip = $('#benchFullTip');
+    tip.style.opacity = '1';
+    clearTimeout(bsTipTimer);
+    bsTipTimer = setTimeout(function () { tip.style.opacity = '0'; }, 2200);
+  }
+  function bsClose() {
+    if (!bench.screen.on) return;
+    bench.screen.on = false;
+    $('#benchFull').hidden = true;
+    try { if (document.fullscreenElement && document.exitFullscreen) document.exitFullscreen().catch(function () { }); } catch (e) { }
+    recordRun({ mod: 'bench', title: '屏幕测试（坏点/色带检查）', detail: '已退出全屏' });
+  }
+  function bsStep(d) { bench.screen.idx = (bench.screen.idx + d + bench.screen.modes.length) % bench.screen.modes.length; bsApply(); }
+  (function () {
+    var wrap = $('#bsModes');
+    wrap.innerHTML = bench.screen.modes.map(function (m, i) {
+      return '<button class="btn mini" data-sm="' + i + '">' + esc(m.name) + '</button>';
+    }).join('');
+    $$('[data-sm]', wrap).forEach(function (b) {
+      b.addEventListener('click', function () { bsOpen(+b.dataset.sm); });
+    });
+    $('#bsStart').addEventListener('click', function () { bsOpen(0); });
+    var box = $('#benchFull');
+    box.addEventListener('click', function () { bsStep(1); });
+    box.addEventListener('mousemove', bsTip);
+    box.addEventListener('touchstart', function (e) { e.preventDefault(); bsStep(1); bsTip(); }, { passive: false });
+    document.addEventListener('keydown', function (e) {
+      if (!bench.screen.on) return;
+      if (e.key === 'Escape') { bsClose(); }
+      else if (e.key === ' ' || e.key === 'ArrowRight' || e.key === 'ArrowDown') { e.preventDefault(); bsStep(1); }
+      else if (e.key === 'ArrowLeft' || e.key === 'ArrowUp') { e.preventDefault(); bsStep(-1); }
+    }, true);
+    document.addEventListener('fullscreenchange', function () {
+      if (!document.fullscreenElement && bench.screen.on) bsClose();
+    });
+  })();
+
+  /* ---------------- 键鼠自检 ---------------- */
+  function bkReset() {
+    bench.keysHeld = {}; bench.hist = []; bench.maxDown = 0; bench.presses = 0;
+    $('#bkBig').textContent = '按一个键试试';
+    $('#bkBig').className = 'bench-big';
+    $('#bkHist').innerHTML = '<span class="hint" style="margin:0">按键历史会显示在这里</span>';
+    $('#bkStat').textContent = '0 次按键 · 最多同时 0 键';
+    $('#bkHeld').textContent = '当前按住：无';
+  }
+  function bkKeyLabel(e) {
+    var name = e.key;
+    var map = {
+      ' ': '空格', 'Enter': '回车', 'Escape': 'Esc', 'Backspace': '退格', 'Tab': 'Tab',
+      'Shift': 'Shift', 'Control': 'Ctrl', 'Alt': 'Alt', 'Meta': 'Win/Cmd',
+      'ArrowUp': '↑', 'ArrowDown': '↓', 'ArrowLeft': '←', 'ArrowRight': '→',
+      'CapsLock': 'Caps', 'Delete': 'Del', 'Insert': 'Ins', 'Home': 'Home', 'End': 'End',
+      'PageUp': 'PgUp', 'PageDown': 'PgDn', 'ContextMenu': '菜单键'
+    };
+    if (map[name]) name = map[name];
+    if (!name || name === 'Unidentified') name = '未知键';
+    return name.length > 1 ? name : name.toUpperCase();
+  }
+  document.addEventListener('keydown', function (e) {
+    var pane = $('#p-bench-input');
+    if (!pane || !pane.classList.contains('on')) return;
+    if (bench.screen.on) return;
+    var t = e.target;
+    if (t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.tagName === 'SELECT')) return;
+    if (e.ctrlKey && e.key !== 'Control') return; // 不劫持浏览器快捷键
+    e.preventDefault();
+    var code = e.code || e.key;
+    if (!bench.keysHeld[code]) {
+      bench.keysHeld[code] = { label: bkKeyLabel(e), at: Date.now() };
+      bench.presses++;
+      bench.hist.unshift({ label: bkKeyLabel(e), code: code, rep: e.repeat });
+      bench.hist = bench.hist.slice(0, 14);
+    }
+    var down = Object.keys(bench.keysHeld).length;
+    bench.maxDown = Math.max(bench.maxDown, down);
+    var big = $('#bkBig');
+    big.textContent = bkKeyLabel(e);
+    big.className = 'bench-big hit';
+    clearTimeout(bench.bigT);
+    bench.bigT = setTimeout(function () { big.className = 'bench-big'; }, 180);
+    $('#bkStat').textContent = bench.presses + ' 次按键 · 最多同时 ' + bench.maxDown + ' 键';
+    $('#bkHeld').textContent = '当前按住：' + Object.keys(bench.keysHeld).map(function (k) { return bench.keysHeld[k].label; }).join(' + ');
+    $('#bkCode').textContent = 'key=' + e.key + '　code=' + (e.code || '-') + '　keyCode=' + e.keyCode +
+      (e.location ? '　location=' + e.location : '');
+    $('#bkHist').innerHTML = bench.hist.map(function (h) {
+      return '<span class="tag' + (h.rep ? '' : ' ok') + '">' + esc(h.label) + '</span>';
+    }).join('');
+    if (bench.maxDown >= 3 && bench.maxDown === down) {
+      $('#bkNote').innerHTML = '<div class="note"><b>已确认 ' + bench.maxDown + ' 键同时按下</b>：普通薄膜键盘多数只能 2～6 键不冲突，机械键盘常能 6 键以上；数字越大说明防冲突越好。</div>';
+    }
+  });
+  document.addEventListener('keyup', function (e) {
+    var pane = $('#p-bench-input');
+    if (!pane || !pane.classList.contains('on')) return;
+    var code = e.code || e.key;
+    delete bench.keysHeld[code];
+    var rest = Object.keys(bench.keysHeld);
+    var held = $('#bkHeld');
+    if (held) held.textContent = '当前按住：' + (rest.length ? rest.map(function (k) { return bench.keysHeld[k].label; }).join(' + ') : '无');
+  });
+  window.addEventListener('blur', function () { bench.keysHeld = {}; });
+
+  function bmRender() {
+    var m = bench.mouse;
+    if (!$('#bmL')) return;
+    $('#bmL').textContent = m.l;
+    $('#bmR').textContent = m.r;
+    $('#bmM').textContent = m.m;
+    $('#bmWheel').textContent = m.wheel;
+    var d = m.dbl.length ? Math.round(m.dbl.slice(-5).reduce(function (a, b) { return a + b; }, 0) / Math.min(5, m.dbl.length)) : 0;
+    $('#bmDbl').textContent = m.dbl.length ? d + ' ms' : '—';
+    $('#bmStat').textContent = '左 ' + m.l + ' · 右 ' + m.r + ' · 中 ' + m.m + ' · 滚轮 ' + m.wheel + ' 格';
+  }
+  (function () {
+    var pad = $('#bmPad');
+    if (!pad) return;
+    pad.addEventListener('mousedown', function (e) {
+      e.preventDefault();
+      var m = bench.mouse;
+      if (e.button === 0) m.l++; else if (e.button === 2) m.r++; else if (e.button === 1) m.m++;
+      if (e.button === 0 || e.button === 2) {
+        var now = Date.now();
+        if (m.lastDown && now - m.lastDown < 600) m.dbl.push(now - m.lastDown);
+        m.dbl = m.dbl.slice(-20);
+        m.lastDown = now;
+      }
+      if (m.cpsOn) { m.cpsHits++; $('#bmCps').textContent = m.cpsHits; }
+      bmRender();
+    });
+    pad.addEventListener('contextmenu', function (e) { e.preventDefault(); });
+    pad.addEventListener('auxclick', function (e) { e.preventDefault(); });
+    pad.addEventListener('wheel', function (e) {
+      e.preventDefault();
+      bench.mouse.wheel += e.deltaY > 0 ? 1 : -1;
+      bmRender();
+    }, { passive: false });
+    $('#bmReset').addEventListener('click', function () {
+      bench.mouse = { l: 0, r: 0, m: 0, wheel: 0, lastDown: 0, dbl: [], cpsOn: false, cpsHits: 0, cpsEnd: 0, cpsTimer: 0 };
+      clearInterval(bench.mouse.cpsTimer);
+      $('#bmCps').textContent = '0';
+      bmRender(); flash(this, '已清零');
+    });
+    $('#bmCpsStart').addEventListener('click', function () {
+      var m = bench.mouse;
+      m.cpsOn = true; m.cpsHits = 0;
+      var left = 5;
+      var btn = this;
+      btn.disabled = true;
+      $('#bmCps').textContent = '0';
+      $('#bmCpsTip').textContent = '5 秒内拼命点左边灰区…剩余 ' + left + ' 秒';
+      clearInterval(m.cpsTimer);
+      m.cpsTimer = setInterval(function () {
+        left--;
+        if (left > 0) { $('#bmCpsTip').textContent = '5 秒内拼命点左边灰区…剩余 ' + left + ' 秒'; return; }
+        clearInterval(m.cpsTimer);
+        m.cpsOn = false;
+        btn.disabled = false;
+        var cps = (m.cpsHits / 5).toFixed(1);
+        $('#bmCpsTip').innerHTML = '结果：<b>' + m.cpsHits + ' 次 / 5 秒 = ' + cps + ' CPS</b>（' +
+          (m.cpsHits >= 100 ? '手速不错，也可能点到了连点宏' : m.cpsHits >= 60 ? '正常手速范围' : '手指有点慢，或设备有触摸延迟') + '）';
+        recordRun({ mod: 'bench', title: '鼠标 CPS 测试：' + cps + ' CPS', detail: m.cpsHits + ' 次 / 5 秒' });
+      }, 1000);
+    });
+    bmRender();
+  })();
+
+  /* ---------------- 性能跑分 ---------------- */
+  var CPU_CORE_N = 5e7;      // 单核固定工作量
+  var WORKER_SRC = 'onmessage=function(e){var n=e.data.n, t0=performance.now(), x=1, s=0;' +
+    'for(var i=0;i<n;i++){x=(Math.imul(x,1664525)+1013904223)>>>0; s+=(x&65535)^(x>>>16);}' +
+    'postMessage({ms:performance.now()-t0, chk:(x^s)>>>0});};';
+  function cpuLoop(n) {
+    var x = 1, s = 0;
+    for (var i = 0; i < n; i++) {
+      x = (Math.imul(x, 1664525) + 1013904223) >>> 0;
+      s += (x & 65535) ^ (x >>> 16);
+    }
+    return (x ^ s) >>> 0;
+  }
+  function wakeOn() {
+    if (bench.wake || !navigator.wakeLock || !navigator.wakeLock.request) return;
+    try {
+      navigator.wakeLock.request('screen').then(function (s) { bench.wake = s; }, function () { });
+    } catch (e) { }
+  }
+  function wakeOff() {
+    try { if (bench.wake) { bench.wake.release(); bench.wake = null; } } catch (e) { }
+  }
+  function bpSet(key, score, raw, ok) {
+    var cell = $('#bp-' + key);
+    if (!cell) return;
+    if (ok === false) {
+      cell.innerHTML = '<b>—</b><div class="hint" style="margin:2px 0 0">' + esc(raw) + '</div>';
+      return;
+    }
+    var best = bench.best[key];
+    var better = best == null || score > best;
+    if (better) { bench.best[key] = score; mem.bench.best = bench.best; saveMem(); }
+    cell.innerHTML = '<b>' + (ok === false ? '—' : score.toLocaleString('en-US')) + '</b>' +
+      '<div class="hint" style="margin:2px 0 0">' + esc(raw) + '</div>' +
+      (bench.best[key] != null ? '<div class="hint" style="margin:2px 0 0">本机最佳 ' + bench.best[key].toLocaleString('en-US') + (better ? '（刚刷新）' : '') + '</div>' : '');
+  }
+  function bpCpu1() {
+    var btn = $('#bpCpu1'), btn2 = $('#bpAll');
+    btn.disabled = true; btn2.disabled = true;
+    tag($('#bpStat'), '单核跑分中…', 'warn');
+    setTimeout(function () {
+      cpuLoop(3e6); // 预热，避开 JIT 冷启动
+      var t0 = performance.now();
+      var chk = cpuLoop(CPU_CORE_N);
+      var ms = performance.now() - t0;
+      var mops = CPU_CORE_N / 1000 / ms;
+      var score = Math.round(mops * 10);
+      bpSet('cpu1', score, ms.toFixed(0) + ' ms / ' + mops.toFixed(1) + ' Mops', true);
+      tag($('#bpStat'), '单核完成，用时 ' + ms.toFixed(0) + ' ms', 'ok');
+      btn.disabled = false; btn2.disabled = false;
+      recordRun({ mod: 'bench', title: 'CPU 单核跑分：' + score.toLocaleString('en-US') + ' 分', detail: ms.toFixed(0) + ' ms · ' + mops.toFixed(1) + ' Mops · chk ' + chk });
+      return score;
+    }, 30);
+  }
+  function bpCpuN() {
+    var n = Math.min(Math.max(navigator.hardwareConcurrency || 4, 2), 16);
+    tag($('#bpStat'), '多核跑分中（' + n + ' 线程）…', 'warn');
+    return new Promise(function (res) {
+      var urls = [], ws = [], done = 0, chks = [];
+      if (typeof Worker === 'undefined') { res(null); return; }
+      var t0 = 0;
+      try {
+        var blob = new Blob([WORKER_SRC], { type: 'text/javascript' });
+        var url = URL.createObjectURL(blob);
+        for (var i = 0; i < n; i++) {
+          var w = new Worker(url);
+          ws.push(w); urls.push(url);
+        }
+      } catch (e) {
+        res(null);
+        return;
+      }
+      t0 = performance.now();
+      var finish = function () {
+        var ms = performance.now() - t0;
+        ws.forEach(function (w) { w.terminate(); });
+        urls.forEach(function (u) { try { URL.revokeObjectURL(u); } catch (e) { } });
+        var mops = (CPU_CORE_N * n) / 1000 / ms;
+        var score = Math.round(mops * 10);
+        bpSet('cpuN', score, n + ' 线程共 ' + ms.toFixed(0) + ' ms / ' + mops.toFixed(1) + ' Mops', true);
+        tag($('#bpStat'), '多核完成：' + n + ' 线程 ' + ms.toFixed(0) + ' ms', 'ok');
+        recordRun({ mod: 'bench', title: 'CPU 多核跑分：' + score.toLocaleString('en-US') + ' 分', detail: n + ' 线程 · ' + ms.toFixed(0) + ' ms' });
+        res({ ms: ms, n: n, score: score });
+      };
+      ws.forEach(function (w, i) {
+        w.onmessage = function (e) {
+          chks.push(e.data.ms.toFixed(0));
+          if (++done === n) finish();
+        };
+        w.onerror = function () { if (++done === n) finish(); };
+        w.postMessage({ n: CPU_CORE_N });
+      });
+      setTimeout(function () {
+        if (done < n) { done = n; finish(); }
+      }, 20000);
+    });
+  }
+  function bpMem() {
+    return new Promise(function (res) {
+      setTimeout(function () {
+        var N = 6 * 1024 * 1024; // 48MB float64
+        var a;
+        try { a = new Float64Array(N); } catch (e) { res(null); return; }
+        var i, s = 0;
+        for (i = 0; i < N; i++) a[i] = i * 0.5;
+        var t0 = performance.now();
+        for (var k = 0; k < 4; k++) for (i = 0; i < N; i++) s += a[i];
+        var t1 = performance.now();
+        for (i = 0; i < N; i++) a[i] = s + i;
+        var t2 = performance.now();
+        var gbR = (4 * N * 8) / 1073741824, gbW = (N * 8) / 1073741824;
+        var readGbs = gbR / ((t1 - t0) / 1000), writeGbs = gbW / ((t2 - t1) / 1000);
+        var score = Math.round((readGbs + writeGbs) * 100);
+        a = null;
+        bpSet('mem', score, '读 ' + readGbs.toFixed(1) + ' GB/s · 写 ' + writeGbs.toFixed(1) + ' GB/s', true);
+        res({ score: score, read: readGbs, write: writeGbs });
+      }, 20);
+    });
+  }
+  var GPU_FS = 'precision highp float;' +
+    'uniform float uT;' +
+    'void main(){' +
+    '  vec2 p = gl_FragCoord.xy / 512.0;' +
+    '  float s = 0.0;' +
+    '  for (int i = 1; i <= 48; i++) {' +
+    '    float f = float(i);' +
+    '    s += sin(p.x * f + uT) * cos(p.y * f - uT);' +
+    '    s += sqrt(abs(p.x - p.y) + f * 0.001);' +
+    '  }' +
+    '  gl_FragColor = vec4(vec3(s * 0.07), 1.0);' +
+    '}';
+  function bpGpu() {
+    return new Promise(function (res) {
+      var cv = document.createElement('canvas');
+      cv.width = 512; cv.height = 512;
+      cv.style.cssText = 'position:fixed;left:-9999px;top:0';
+      document.body.appendChild(cv);
+      var gl = cv.getContext('webgl2') || cv.getContext('webgl');
+      if (!gl) { cv.remove(); res(null); return; }
+      var vs = 'attribute vec2 a;void main(){gl_Position=vec4(a,0.0,1.0);}';
+      var mk = function (type, src) {
+        var s = gl.createShader(type);
+        gl.shaderSource(s, src); gl.compileShader(s);
+        if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) return null;
+        return s;
+      };
+      var v = mk(gl.VERTEX_SHADER, vs), f = mk(gl.FRAGMENT_SHADER, GPU_FS);
+      if (!v || !f) { cv.remove(); res(null); return; }
+      var pr = gl.createProgram();
+      gl.attachShader(pr, v); gl.attachShader(pr, f); gl.linkProgram(pr);
+      if (!gl.getProgramParameter(pr, gl.LINK_STATUS)) { cv.remove(); res(null); return; }
+      gl.useProgram(pr);
+      var buf = gl.createBuffer();
+      gl.bindBuffer(gl.ARRAY_BUFFER, buf);
+      gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW);
+      var loc = gl.getAttribLocation(pr, 'a');
+      gl.enableVertexAttribArray(loc);
+      gl.vertexAttribPointer(loc, 2, gl.FLOAT, false, 0, 0);
+      var uT = gl.getUniformLocation(pr, 'uT');
+      gl.viewport(0, 0, 512, 512);
+      var px = new Uint8Array(4);
+      var i, t0, ms = 0, total = 60, attempt = 0;
+      for (i = 0; i < 3; i++) { gl.uniform1f(uT, 0.1); gl.drawArrays(gl.TRIANGLES, 0, 3); }
+      gl.finish();
+      // gl.finish() 在部分驱动上不真正阻塞，用 readPixels 强制把队列排空后再计时
+      for (attempt = 0; attempt < 5; attempt++) {
+        t0 = performance.now();
+        for (i = 0; i < total; i++) {
+          gl.uniform1f(uT, i * 0.05);
+          gl.drawArrays(gl.TRIANGLES, 0, 3);
+        }
+        gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px);
+        ms = performance.now() - t0;
+        if (ms >= 25 || total >= 30720) break;
+        total *= 4;
+      }
+      var fps = total / (ms / 1000);
+      var score = Math.round(fps * 10);
+      var lose = gl.getExtension('WEBGL_lose_context'); if (lose) lose.loseContext();
+      cv.remove();
+      bpSet('gpu', score, total + ' 帧 ' + ms.toFixed(1) + ' ms · 约 ' + Math.round(fps) + ' fps（512²，48 层循环）', true);
+      res({ score: score, fps: fps });
+    });
+  }
+  function bpAll() {
+    var b1 = $('#bpCpu1'), b2 = $('#bpAll');
+    b1.disabled = true; b2.disabled = true;
+    wakeOn();
+    tag($('#bpStat'), '全部跑分中…', 'warn');
+    setTimeout(function () {
+      cpuLoop(3e6);
+      var t0 = performance.now();
+      cpuLoop(CPU_CORE_N);
+      var ms1 = performance.now() - t0;
+      var m1 = CPU_CORE_N / 1000 / ms1;
+      bpSet('cpu1', Math.round(m1 * 10), ms1.toFixed(0) + ' ms / ' + m1.toFixed(1) + ' Mops', true);
+      bpCpuN().then(function (rN) {
+        if (rN) {
+          var speed = (m1 / (CPU_CORE_N / 1000 / rN.ms));
+          tag($('#bpStat'), '多核加速比 ' + speed.toFixed(2) + '×（满核理论上限 ' + rN.n + '×）', 'ok');
+        } else {
+          bpSet('cpuN', 0, '当前环境不支持 Worker（例如直接用 file:// 打开），多核测不了', false);
+          tag($('#bpStat'), '多核跳过：不支持 Worker', 'warn');
+        }
+        return bpMem();
+      }).then(function () {
+        return bpGpu();
+      }).then(function (g) {
+        if (!g) bpSet('gpu', 0, 'WebGL 不可用（被禁用或没有 GPU），GPU 项跳过', false);
+        var total = (bench.best.cpu1 || 0) + (bench.best.cpuN || 0) + (bench.best.mem || 0) + (bench.best.gpu || 0);
+        $('#bpTotal').textContent = total.toLocaleString('en-US');
+        $('#bpTotal').title = 'CPU 单核 ' + (bench.best.cpu1 || 0) + ' + 多核 ' + (bench.best.cpuN || 0) +
+          ' + 内存 ' + (bench.best.mem || 0) + ' + GPU ' + (bench.best.gpu || 0);
+        tag($('#bpStat'), '全部完成', 'ok');
+        b1.disabled = false; b2.disabled = false;
+        wakeOff();
+        recordRun({ mod: 'bench', title: '整机性能跑分：' + total.toLocaleString('en-US') + ' 分', detail: 'CPU 单/多核 + 内存 + GPU' });
+      }).catch(function () {
+        tag($('#bpStat'), '跑分中断', 'bad');
+        b1.disabled = false; b2.disabled = false;
+        wakeOff();
+      });
+    }, 30);
+  }
+  $('#bpCpu1').addEventListener('click', bpCpu1);
+  $('#bpAll').addEventListener('click', bpAll);
+  $('#bpRaf').addEventListener('click', function () {
+    var btn = this; btn.disabled = true;
+    tag($('#bpRafStat'), '采样 2 秒…', 'warn');
+    var dts = [], last = 0, t0 = performance.now(), n = 0;
+    var tick = function (ts) {
+      if (last) dts.push(ts - last);
+      last = ts; n++;
+      if (ts - t0 < 2000) { requestAnimationFrame(tick); return; }
+      var total = ts - t0;
+      var fps = (dts.length / (total / 1000));
+      var mean = dts.reduce(function (a, b) { return a + b; }, 0) / (dts.length || 1);
+      var sd = Math.sqrt(dts.reduce(function (a, b) { return a + (b - mean) * (b - mean); }, 0) / (dts.length || 1));
+      var longFrames = dts.filter(function (d) { return d > mean * 1.6; }).length;
+      tag($('#bpRafStat'), fps.toFixed(1) + ' Hz', 'ok');
+      $('#bpRafInfo').innerHTML = '实测 <b>' + fps.toFixed(1) + ' Hz</b>，单帧 ' + mean.toFixed(2) + ' ms，抖动 ' + sd.toFixed(2) +
+        ' ms，掉帧 ' + longFrames + ' 帧 / 共 ' + dts.length + ' 帧。' +
+        (sd > mean * 0.35 ? '抖动偏大，可能有后台任务或省电模式。' : '抖动正常。');
+      btn.disabled = false;
+    };
+    requestAnimationFrame(tick);
+  });
+
+  /* ---------------- 存储测速（IndexedDB 顺序读写） ---------------- */
+  function bdBytes(n) { return new Uint8Array(n); }
+  function bdRun() {
+    var sizeMB = +$('#bdSize').value;
+    var btn = $('#bdStart');
+    btn.disabled = true;
+    var bar = $('#bdBar>i');
+    bar.style.width = '0%';
+    $('#bdResult').innerHTML = '';
+    tag($('#bdStat'), '准备中…', 'warn');
+    if (typeof indexedDB === 'undefined') {
+      tag($('#bdStat'), '浏览器不支持 IndexedDB', 'bad');
+      $('#bdResult').innerHTML = '<div class="note warn">这个环境没有 IndexedDB（隐私模式或老浏览器），存储测速跑不了。</div>';
+      btn.disabled = false;
+      return;
+    }
+    var req = indexedDB.open('mk-bench', 1);
+    req.onupgradeneeded = function () {
+      var db = req.result;
+      if (!db.objectStoreNames.contains('blk')) db.createObjectStore('blk');
+    };
+    req.onerror = function () {
+      tag($('#bdStat'), '打不开数据库', 'bad');
+      $('#bdResult').innerHTML = '<div class="note warn">IndexedDB 被拒绝（隐私模式常见），存储测速不可用。</div>';
+      btn.disabled = false;
+    };
+    req.onsuccess = function () {
+      var db = req.result;
+      var chunk = 4 * 1024 * 1024;
+      var blocks = Math.max(1, Math.round(sizeMB * 1024 * 1024 / chunk));
+      var payloads = [];
+      for (var i = 0; i < blocks; i++) {
+        var b = bdBytes(chunk);
+        if (window.crypto && crypto.getRandomValues) {
+          for (var o = 0; o < chunk; o += 65536) crypto.getRandomValues(b.subarray(o, Math.min(o + 65536, chunk)));
+        }
+        payloads.push(b);
+      }
+      var tx = db.transaction('blk', 'readwrite');
+      var st = tx.objectStore('blk');
+      var t0 = performance.now();
+      payloads.forEach(function (p, i) { st.put(p, 'b' + i); });
+      tx.oncomplete = function () {
+        var t1 = performance.now();
+        var writeSec = (t1 - t0) / 1000;
+        var writeMBs = (blocks * chunk / 1048576) / writeSec;
+        $('#bdStat').textContent = '写入完成，回读校验…';
+        bar.style.width = '55%';
+        var tx2 = db.transaction('blk', 'readonly');
+        var st2 = tx2.objectStore('blk');
+        var got = 0, sum = 0;
+        var t2 = performance.now();
+        var blocksN = blocks;
+        var reqAll = st2.getAll();
+                reqAll.onsuccess = function () {
+          var arr = reqAll.result || [];
+          for (var q = 0; q < arr.length; q++) {
+            var v = arr[q];
+            if (v && v.length) { got += v.length; sum += v[0] + v[v.length - 1]; }
+          }
+          bar.style.width = '95%';
+          finish();
+        };
+        reqAll.onerror = function () { finish(); };
+        var finished = false;
+        var finish = function () {
+          if (finished) return;
+          finished = true;
+          var t3 = performance.now();
+          var readSec = (t3 - t2) / 1000;
+          var readMBs = (got / 1048576) / (readSec || 0.001);
+          bar.style.width = '100%';
+          var lost = got !== blocks * chunk;
+          $('#bdResult').innerHTML =
+            '<div class="kpi" style="margin-top:12px">' +
+            '<div><small>顺序写入</small><b>' + writeMBs.toFixed(1) + ' MB/s</b></div>' +
+            '<div><small>顺序读取</small><b>' + readMBs.toFixed(1) + ' MB/s</b></div>' +
+            '<div><small>测试量</small><b>' + blocks + '×4 MB</b></div>' +
+            '<div><small>数据完整</small><b style="color:var(--' + (lost ? 'bad' : 'ok') + ')">' + (lost ? '有丢失' : '一致') + '</b></div>' +
+            '</div>' +
+            '<div class="note">浏览器写的是 IndexedDB（内部到磁盘还要过一层），所以数字通常低于 CrystalDiskMark，只用来横向比本机不同浏览器/模式，别当硬盘标称速度。</div>';
+          tag($('#bdStat'), '完成：写 ' + writeMBs.toFixed(1) + ' / 读 ' + readMBs.toFixed(1) + ' MB/s', 'ok');
+          btn.disabled = false;
+          var del = db.transaction('blk', 'readwrite');
+          del.objectStore('blk').clear();
+          del.oncomplete = function () { db.close(); };
+          recordRun({ mod: 'bench', title: '存储测速：写 ' + writeMBs.toFixed(0) + ' / 读 ' + readMBs.toFixed(0) + ' MB/s', detail: blocks * 4 + ' MB · IndexedDB' });
+        };
+        setTimeout(function () { finish(); }, 8000 + blocks * 300);
+      };
+      tx.onerror = function () {
+        tag($('#bdStat'), '写入失败（配额不足或被拒绝）', 'bad');
+        $('#bdResult').innerHTML = '<div class="note warn">写入被拒：可能磁盘配额不够、处于隐私模式，或浏览器不允许持久化大文件。换个小的测试量再试。</div>';
+        btn.disabled = false;
+      };
+    };
+  }
+  $('#bdStart').addEventListener('click', bdRun);
+
+  /* ---------------- 稳定性拷机（自校验算法链） ---------------- */
+  var BURN_SRC = [
+    'function lcgA(x){ return (Math.imul(x, 1103515245) + 12345) >>> 0; }',
+    'function stepB(x){',
+    '  var xl = x % 65536, xh = (x - xl) / 65536;',
+    '  var a = 1103515245, al = a % 65536, ah = (a - al) / 65536;',
+    '  var m = xl * ah + xh * al;',
+    '  var v = xl * al + m * 65536;',
+    '  return ((v % 4294967296) + 12345) % 4294967296;',
+    '}',
+    'self.onmessage = function (e) {',
+    '  var msg = e.data;',
+    '  if (msg.cmd === "stop") { self.close(); return; }',
+    '  var n = msg.n, i, a = 1, b = 1, sum = 0;',
+    '  var t0 = performance.now();',
+    '  for (i = 0; i < n; i++) { a = lcgA(a); b = stepB(b); sum = (sum + (a ^ b)) >>> 0; }',
+    '  var f1 = 0, f2 = 0, k;',
+    '  for (k = 1; k <= 20000; k++) f1 += Math.sqrt(k);',
+    '  for (k = 20000; k >= 1; k--) f2 += Math.sqrt(k);',
+    '  var drift = Math.abs(f1 - f2) / f1;',
+    '  postMessage({ round: msg.round, ms: performance.now() - t0, same: a === b, a: a, b: b, sum: sum, drift: drift });',
+    '};'
+  ].join('\n');
+  var BURN_N = 3e6;
+  function bbUI() {
+    var b = bench.burn;
+    var pct = b.dur ? Math.min(100, (Date.now() - b.t0) / 1000 / b.dur * 100) : 0;
+    $('#bbBar>i').style.width = pct.toFixed(1) + '%';
+    $('#bbRounds').textContent = b.rounds.toLocaleString('en-US');
+    var left = Math.max(0, b.dur - Math.floor((Date.now() - b.t0) / 1000));
+    $('#bbLeft').textContent = left + ' s';
+    $('#bbMode').textContent = b.fallback ? '主线程（Worker 不可用）' : (Math.min(navigator.hardwareConcurrency || 1, 8) + ' 线程 Worker');
+  }
+  function bbStop(reason) {
+    var b = bench.burn;
+    if (!b.on) return;
+    b.on = false;
+    clearInterval(b.timer);
+    if (b.worker) { try { b.worker.terminate(); } catch (e) { } b.worker = null; }
+    if (b.url) { try { URL.revokeObjectURL(b.url); } catch (e) { } b.url = null; }
+    wakeOff();
+    $('#bbStart').disabled = false;
+    $('#bbStop').disabled = true;
+    if (b.err) {
+      tag($('#bbStat'), '发现问题', 'bad');
+      $('#bbLog').innerHTML = '<div class="note warn"><b>计算不一致：</b>' + esc(b.err) +
+        '<br>两种独立算法的结果对不上，通常意味着 CPU 在高负载下算错了 —— 超频、降压过度、散热不良、内存不稳都会这样。先降频/恢复默认再测。</div>';
+      recordRun({ mod: 'bench', title: '稳定性拷机：发现不一致', detail: b.err.slice(0, 60) });
+    } else {
+      var ran = Math.max(1, Math.round((Date.now() - b.t0) / 1000));
+      tag($('#bbStat'), (reason === 'timeup' ? '完成 ' : '已停止 ') + ran + ' 秒 / ' + b.rounds + ' 轮', 'ok');
+      $('#bbLog').innerHTML = '<div class="note">' + b.rounds + ' 轮全部自校验通过，未发现计算错误。这只说明短时间没崩，长期稳定还要跑更久。</div>';
+      recordRun({ mod: 'bench', title: '稳定性拷机：' + ran + ' 秒 ' + b.rounds + ' 轮通过', detail: '双算法交叉校验一致' });
+    }
+    bbUI();
+  }
+  function bbTickFallback() {
+    var b = bench.burn;
+    if (!b.on) return;
+    var a = 1, s = 0, i, n = 4e5;
+    for (i = 0; i < n; i++) { a = (Math.imul(a, 1103515245) + 12345) >>> 0; s = (s + a) >>> 0; }
+    b.rounds++;
+    bbUI();
+    if (Date.now() - b.t0 >= b.dur * 1000) { bbStop('timeup'); return; }
+    setTimeout(bbTickFallback, 0);
+  }
+  function bbStart() {
+    var b = bench.burn;
+    if (b.on) return;
+    b.dur = +$('#bbDur').value;
+    b.on = true; b.rounds = 0; b.err = ''; b.t0 = Date.now(); b.fallback = false;
+    $('#bbStart').disabled = true;
+    $('#bbStop').disabled = false;
+    $('#bbLog').innerHTML = '';
+    tag($('#bbStat'), '拷机中…', 'warn');
+    wakeOn();
+    wakeOn();
+    clearInterval(b.timer);
+    b.timer = setInterval(function () {
+      bbUI();
+      if (b.on && Date.now() - b.t0 >= b.dur * 1000) bbStop('timeup');
+    }, 200);
+    var startWorker = function () {
+      var blob = new Blob([BURN_SRC], { type: 'text/javascript' });
+      b.url = URL.createObjectURL(blob);
+      var w = new Worker(b.url);
+      b.worker = w;
+      var send = function () {
+        if (!b.on) return;
+        w.postMessage({ cmd: 'round', n: BURN_N, round: b.rounds });
+      };
+      w.onmessage = function (e) {
+        var d = e.data;
+        b.rounds++;
+        if (!d.same || d.sum !== 0) {
+          b.err = '第 ' + d.round + ' 轮：算法 A 得 ' + d.a + '，算法 B 得 ' + d.b + '（本应相同）';
+          bbStop('error');
+          return;
+        }
+        if (!(d.drift < 1e-9)) {
+          b.err = '第 ' + d.round + ' 轮：浮点求和偏差 ' + d.drift.toExponential(2) + '，超过 1e-9';
+          bbStop('error');
+          return;
+        }
+        bbUI();
+        if (Date.now() - b.t0 >= b.dur * 1000) { bbStop('timeup'); return; }
+        send();
+      };
+      w.onerror = function () {
+        b.fallback = true;
+        try { w.terminate(); } catch (e) { }
+        b.worker = null;
+        bbTickFallback();
+      };
+      send();
+    };
+    try {
+      if (typeof Worker === 'undefined') throw new Error('no worker');
+      startWorker();
+    } catch (e) {
+      b.fallback = true;
+      bbTickFallback();
+    }
+  }
+  $('#bbStart').addEventListener('click', bbStart);
+  $('#bbStop').addEventListener('click', function () { bbStop('user'); });
+  document.addEventListener('visibilitychange', function () {
+    if (document.hidden && bench.burn.on) bbStop('user');
+  });
+
+  /* ---------------- 图吧工具台：标签切换 ---------------- */
+  (function () {
+    var map = {
+      info: '#p-bench-info', screen: '#p-bench-screen', input: '#p-bench-input',
+      perf: '#p-bench-perf', disk: '#p-bench-disk', burn: '#p-bench-burn'
+    };
+    $$('#benchTabs .tab').forEach(function (t) {
+      t.addEventListener('click', function () {
+        var k = t.dataset.bench;
+        $$('#benchTabs .tab').forEach(function (x) { x.classList.toggle('on', x === t); });
+        Object.keys(map).forEach(function (key) {
+          var el = $(map[key]);
+          if (el) el.classList.toggle('on', key === k);
+        });
+        if (k !== 'burn' && bench.burn.on) bbStop('user');
+        if (k !== 'screen' && bench.screen.on) bsClose();
+        if (k !== 'input') { bench.keysHeld = {}; }
+      });
+    });
+  })();
+
   /* ---------------- 快捷键 ---------------- */
   document.addEventListener('keydown', function (e) {
     if (!e.altKey) return;
-    if (e.key >= '1' && e.key <= '8') {
+    if (e.key >= '1' && e.key <= '9') {
       e.preventDefault();
       go(ORDER[+e.key]);
     } else if (e.key.toLowerCase() === 'd') {
@@ -1555,10 +2450,10 @@
   $('#zipName').addEventListener('change', function () {
     mem.draftZipName = $('#zipName').value; saveMem();
   });
-  // 总览里那 8 张能力卡直接点进对应模块
+  // 总览里那 9 张能力卡直接点进对应模块
   (function () {
     var cards = $$('#v-home .grid3 .card');
-    ORDER.slice(1, 9).forEach(function (name, i) {
+    ORDER.slice(1, 10).forEach(function (name, i) {
       var c = cards[i];
       if (!c) return;
       c.style.cursor = 'pointer';

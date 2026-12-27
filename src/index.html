@@ -27,6 +27,7 @@ __CSS__
     <button class="nav" data-go="codec"><span class="ico">{ }</span><span class="txt">编码工具箱</span></button>
     <button class="nav" data-go="hex"><span class="ico">0x</span><span class="txt">十六进制</span></button>
     <button class="nav" data-go="rename"><span class="ico">↻</span><span class="txt">批量改名</span></button>
+    <button class="nav" data-go="bench"><span class="ico">⚙</span><span class="txt">图吧工具台</span></button>
     <div class="nav-label">关于</div>
     <button class="nav" data-go="about"><span class="ico">i</span><span class="txt">说明与版本</span></button>
     <div class="side-foot">
@@ -40,7 +41,7 @@ __CSS__
     <header class="head">
       <div>
         <h1 id="pageTitle">总览</h1>
-        <p id="pageDesc">九个常用小工具，离线可用，不上传任何文件。</p>
+        <p id="pageDesc">九个工具模块 + 图吧工具台，离线可用，不上传任何文件。</p>
       </div>
       <div class="spacer"></div>
       <span class="tag" id="envTag">网页版</span>
@@ -87,7 +88,11 @@ __CSS__
               <p class="hint" style="margin:0">规则预览后导出 .bat / .sh 脚本，先看清楚再执行，不改坏原文件。</p>
             </div>
             <div class="card" style="margin:0;box-shadow:none">
-              <h3>⑨ 完全离线</h3>
+              <h3>⑨ 图吧工具台</h3>
+              <p class="hint" style="margin:0">硬件档案、屏幕坏点、键鼠自检、整机跑分、存储测速、稳定性拷机，六合一。</p>
+            </div>
+            <div class="card" style="margin:0;box-shadow:none">
+              <h3>⑩ 完全离线</h3>
               <p class="hint" style="margin:0">没有任何外链脚本，拔掉网线照常工作；网页版可直接放 GitHub Pages。</p>
             </div>
           </div>
@@ -455,20 +460,175 @@ mksquashfs root filesystem.squashfs -comp zstd
         </div>
       </section>
 
+      <!-- ---------- 图吧工具台 ---------- -->
+      <section class="view" id="v-bench">
+        <div class="tabs" id="benchTabs">
+          <button class="tab on" data-bench="info">硬件档案</button>
+          <button class="tab" data-bench="screen">屏幕测试</button>
+          <button class="tab" data-bench="input">键鼠自检</button>
+          <button class="tab" data-bench="perf">性能跑分</button>
+          <button class="tab" data-bench="disk">存储测速</button>
+          <button class="tab" data-bench="burn">稳定性拷机</button>
+        </div>
+
+        <!-- 硬件档案 -->
+        <div class="toolpane on" id="p-bench-info">
+          <div class="card">
+            <h3>本机硬件档案</h3>
+            <p class="hint">一次扫完浏览器能读到的硬件信息：CPU 线程与架构、显卡型号、屏幕参数、电池、网络、存储配额、可用的图形/计算能力。不装任何东西，也不上传。</p>
+            <div class="row">
+              <button class="btn primary" id="biScan">开始扫描</button>
+              <button class="btn" id="biCopy" disabled>复制报告</button>
+              <button class="btn" id="biSave" disabled>导出 .txt</button>
+              <span class="tag" id="biStat">还没扫描</span>
+            </div>
+            <div class="note" style="margin-top:12px">浏览器出于隐私只开放有限信息：CPU 拿不到具体型号（只有线程数），内存是「≥ 多少 GB」的下限估计，显卡型号来自 WebGL 驱动串——这三项通常已经够判断机器档次了。</div>
+            <div class="scroll" id="biWrap" hidden style="margin-top:12px;max-height:none">
+              <table><thead><tr><th style="width:150px">项目</th><th>值</th><th style="width:36%">说明</th></tr></thead>
+                <tbody id="biBody"></tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+
+        <!-- 屏幕测试 -->
+        <div class="toolpane" id="p-bench-screen">
+          <div class="card">
+            <h3>屏幕测试（坏点 / 漏光 / 色带 / 拖影）</h3>
+            <p class="hint">全屏铺满纯色，用眼睛找亮点、暗斑、偏色和色阶断层。左键或按空格换下一张，Esc 退出，移动鼠标可再叫出提示条。</p>
+            <div class="row" style="margin-bottom:12px">
+              <button class="btn primary" id="bsStart">从头开始全屏测试</button>
+            </div>
+            <div class="row tight" id="bsModes"></div>
+            <div class="note">检查方法：纯黑看亮点漏光 → 纯白看暗斑脏污 → 红/绿/蓝看坏点偏色 → 灰阶渐变看色带 → 网格看缩放是否糊 → 扫描线看响应拖影。手机和平板同样适用，横竖屏都试一遍。</div>
+          </div>
+        </div>
+
+        <!-- 键鼠自检 -->
+        <div class="toolpane" id="p-bench-input">
+          <div class="grid2">
+            <div class="card" style="margin:0">
+              <h3>键盘自检</h3>
+              <p class="hint">点一下这个页面让键盘有焦点，然后随便按。看三件事：按键能不能识别、最多几键同时按下不冲突、按键有没有连击。浏览器截不到组合键（Ctrl/Alt 类），这类要单独试。</p>
+              <div class="bench-big" id="bkBig">按一个键试试</div>
+              <div class="row tight" style="margin:10px 0">
+                <span class="tag" id="bkStat">0 次按键 · 最多同时 0 键</span>
+                <button class="btn mini" id="bkReset">清零</button>
+              </div>
+              <div class="hint" id="bkHeld" style="margin:0 0 8px">当前按住：无</div>
+              <div class="mono" id="bkCode" style="color:var(--muted)">key=—　code=—　keyCode=—</div>
+              <div class="row tight" id="bkHist" style="margin-top:10px"><span class="hint" style="margin:0">按键历史会显示在这里</span></div>
+              <div id="bkNote"></div>
+            </div>
+            <div class="card" style="margin:0">
+              <h3>鼠标自检</h3>
+              <p class="hint">在下面灰区里点：左键、右键、中键（滚轮按下）分别计数；滚轮滚动计格数；连点会算出双击间隔；还能测 5 秒 CPS 手速。</p>
+              <div class="bench-pad" id="bmPad"><b>在这里点击 / 滚动</b><small>左键 · 右键 · 中键 · 滚轮</small></div>
+              <div class="kpi" style="margin-top:14px">
+                <div><small>左键</small><b id="bmL">0</b></div>
+                <div><small>右键</small><b id="bmR">0</b></div>
+                <div><small>中键</small><b id="bmM">0</b></div>
+                <div><small>滚轮</small><b id="bmWheel">0</b></div>
+                <div><small>双击间隔</small><b id="bmDbl">—</b></div>
+              </div>
+              <div class="row" style="margin-top:14px">
+                <button class="btn" id="bmCpsStart">测 5 秒 CPS</button>
+                <span class="tag" id="bmCps">0</span>
+                <span class="tag" id="bmStat">左 0 · 右 0 · 中 0 · 滚轮 0 格</span>
+                <button class="btn ghost mini" id="bmReset">清零</button>
+              </div>
+              <div class="hint" id="bmCpsTip" style="margin:10px 0 0">CPS 就是每秒点击次数，正常手速 5～8，电竞玩家 10 以上。</div>
+            </div>
+          </div>
+        </div>
+
+        <!-- 性能跑分 -->
+        <div class="toolpane" id="p-bench-perf">
+          <div class="card">
+            <h3>整机性能跑分</h3>
+            <p class="hint">CPU 单核 / 多核 / 内存带宽 / GPU 四项，跑完给分。分数只在本机之间横向比，不要拿去和别家软件的分对比（算法不同）。</p>
+            <div class="row">
+              <button class="btn primary" id="bpAll">一键全部跑分</button>
+              <button class="btn" id="bpCpu1">只测 CPU 单核</button>
+              <span class="tag" id="bpStat">未开始</span>
+            </div>
+            <table style="margin-top:14px">
+              <thead><tr><th style="width:130px">项目</th><th style="width:140px">得分</th><th>原始数据</th></tr></thead>
+              <tbody>
+                <tr><td>CPU 单核</td><td id="bp-cpu1">—</td><td>固定 5000 万次整数运算，测耗时</td></tr>
+                <tr><td>CPU 多核</td><td id="bp-cpuN">—</td><td>每核同等工作量并行跑，看加速比</td></tr>
+                <tr><td>内存带宽</td><td id="bp-mem">—</td><td>48 MB Float64 顺序读 4 遍 + 写 1 遍</td></tr>
+                <tr><td>GPU</td><td id="bp-gpu">—</td><td>512×512 全屏着色器，48 层循环 × 90 帧</td></tr>
+              </tbody>
+            </table>
+            <div class="kpi"><div><small>综合分（含历史最佳加权）</small><b id="bpTotal">—</b></div></div>
+            <div class="note">跑分会把 CPU 拉满几秒，笔记本会风扇狂转、降频，属正常。测完别急着关，等它自己收尾。</div>
+          </div>
+          <div class="card">
+            <h3>屏幕刷新率</h3>
+            <p class="hint">采样 2 秒 requestAnimationFrame，估出屏幕实际刷新率与抖动。标称 60Hz 实测常在 59.9～60.1，省电模式可能掉到 30/48。</p>
+            <div class="row"><button class="btn" id="bpRaf">开始测刷新率</button><span class="tag" id="bpRafStat">未测</span></div>
+            <div class="hint" id="bpRafInfo" style="margin:10px 0 0">实测值会显示在这里。</div>
+          </div>
+        </div>
+
+        <!-- 存储测速 -->
+        <div class="toolpane" id="p-bench-disk">
+          <div class="card">
+            <h3>存储测速（浏览器内）</h3>
+            <p class="hint">往浏览器的 IndexedDB 里顺序写一批随机数据再读回来，算 MB/s。测的是「磁盘 + 浏览器这一层」的真实手感，比 CrystalDiskMark 低很多，但能看出机械盘 / SSD / 手机闪存 / 隐私模式的差别。</p>
+            <div class="row">
+              <div class="field" style="margin:0;width:170px"><label>测试量</label>
+                <select id="bdSize"><option value="16">16 MB（快）</option><option value="32" selected>32 MB（推荐）</option><option value="64">64 MB（更准）</option></select>
+              </div>
+              <button class="btn primary" id="bdStart">开始测速</button>
+              <span class="tag" id="bdStat">未开始</span>
+            </div>
+            <div class="bar" id="bdBar" style="margin-top:14px"><i></i></div>
+            <div id="bdResult"></div>
+            <div class="note">测完会自动清掉写入的临时数据。如果报「写入被拒」，多半是隐私模式或磁盘配额不够，换个 16 MB 试试。</div>
+          </div>
+        </div>
+
+        <!-- 稳定性拷机 -->
+        <div class="toolpane" id="p-bench-burn">
+          <div class="card">
+            <h3>稳定性拷机（自校验）</h3>
+            <p class="hint">让 CPU 满负荷连续算，每轮用两套独立算法算同一个结果并交叉比对：对不上就说明 CPU 在高负载下算错了——这正是超频、降压过度、散热不良、内存不稳的典型症状。</p>
+            <div class="row">
+              <div class="field" style="margin:0;width:170px"><label>时长</label>
+                <select id="bbDur"><option value="30">30 秒（快速）</option><option value="120" selected>2 分钟</option><option value="300">5 分钟（严一点）</option><option value="600">10 分钟</option></select>
+              </div>
+              <button class="btn primary" id="bbStart">开始拷机</button>
+              <button class="btn danger" id="bbStop" disabled>停止</button>
+              <span class="tag" id="bbStat">未开始</span>
+            </div>
+            <div class="bar" id="bbBar" style="margin-top:14px"><i></i></div>
+            <div class="kpi">
+              <div><small>已跑轮数</small><b id="bbRounds">0</b></div>
+              <div><small>剩余时间</small><b id="bbLeft">—</b></div>
+              <div><small>负载方式</small><b id="bbMode">—</b></div>
+            </div>
+            <div id="bbLog"></div>
+            <div class="note">拷机会让笔记本很热，请接电源、别放床上。切到别的标签页或最小化会自动停（浏览器会降频，测着没意义）。</div>
+          </div>
+        </div>
+      </section>
+
       <!-- ---------- 关于 ---------- -->
       <section class="view" id="v-about">
         <div class="card">
-          <h3>制作工具包 MakerKit <span class="tag" id="aboutVer">v1.2.0</span></h3>
+          <h3>制作工具包 MakerKit <span class="tag" id="aboutVer">v1.3.0</span></h3>
           <p class="hint">自研的单页工具箱，零第三方依赖、零网络请求。同一份 HTML 分别被 Windows 与 macOS 启动器内嵌，三端功能完全一致。</p>
           <table>
             <tbody>
-              <tr><th style="width:150px">版本</th><td id="aboutVer2">v1.2.0</td></tr>
+              <tr><th style="width:150px">版本</th><td id="aboutVer2">v1.3.0</td></tr>
               <tr><th>当前形态</th><td id="aboutEnv">网页版</td></tr>
-              <tr><th>工具数量</th><td>8 个功能模块（校验、压缩、镜像、对比、Markdown、编码、十六进制、改名）</td></tr>
+              <tr><th>工具数量</th><td>9 个功能模块（校验、压缩、镜像、对比、Markdown、编码、十六进制、改名、图吧工具台）</td></tr>
               <tr><th>本机记忆</th><td>最近 10 次任务、用过的镜像目录与输出路径，存在 localStorage，可一键回放与回填</td></tr>
               <tr><th>数据处理</th><td>全部在浏览器本地完成，无任何上传与埋点</td></tr>
               <tr><th>桌面版</th><td>启动后本机 <span class="mono">127.0.0.1</span> 起一个只监听回环的小服务，用完点左下角「退出」即可彻底关闭</td></tr>
-              <tr><th>快捷键</th><td><span class="mono">Alt+1…8</span> 切模块，<span class="mono">Alt+D</span> 切深浅色</td></tr>
+              <tr><th>快捷键</th><td><span class="mono">Alt+1…9</span> 切模块，<span class="mono">Alt+D</span> 切深浅色</td></tr>
             </tbody>
           </table>
           <div class="row" style="margin-top:14px">
@@ -483,6 +643,11 @@ mksquashfs root filesystem.squashfs -comp zstd
 
     </div>
   </div>
+</div>
+<!-- 屏幕测试全屏层 -->
+<div id="benchFull" hidden>
+  <div id="benchFullName"></div>
+  <div id="benchFullTip">左键 / 空格 换下一张　←→ 前后切换　Esc 退出</div>
 </div>
 <script>
 __JS__

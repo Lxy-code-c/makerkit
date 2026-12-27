@@ -201,3 +201,34 @@ pre.code{
   .body{padding:14px 16px 32px}
   .grid2,.grid3,.split{grid-template-columns:1fr}
 }
+
+/* ---------- 图吧工具台 ---------- */
+.bench-big{
+  display:grid;place-items:center;height:104px;border-radius:12px;
+  border:1px solid var(--line);background:var(--panel-2);
+  font-size:22px;font-weight:700;letter-spacing:.5px;color:var(--muted);
+  transition:background .12s,color .12s,border-color .12s,transform .08s;
+}
+.bench-big.hit{background:var(--accent-weak);color:var(--accent);border-color:var(--accent);transform:scale(.99)}
+.bench-pad{
+  display:flex;flex-direction:column;gap:4px;align-items:center;justify-content:center;
+  height:150px;border-radius:12px;border:1.5px dashed var(--line);background:var(--panel-2);
+  cursor:crosshair;user-select:none;color:var(--muted);text-align:center;
+}
+.bench-pad:hover{border-color:var(--accent);color:var(--accent);background:var(--accent-weak)}
+.bench-pad b{font-size:13.5px}
+.bench-pad small{font-size:11.5px;opacity:.85}
+#benchFull{
+  position:fixed;inset:0;z-index:9999;margin:0;padding:0;
+  display:flex;flex-direction:column;align-items:center;justify-content:space-between;
+  cursor:none;
+}
+#benchFullName{
+  margin-top:22px;font-size:13px;letter-spacing:.5px;opacity:.75;
+  font-family:var(--mono);pointer-events:none;
+}
+#benchFullTip{
+  margin-bottom:26px;font-size:13px;opacity:1;transition:opacity .45s ease;
+  padding:7px 16px;border-radius:99px;background:rgba(0,0,0,.55);color:#fff;
+  pointer-events:none;
+}

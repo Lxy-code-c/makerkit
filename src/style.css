@@ -232,3 +232,10 @@ pre.code{
   padding:7px 16px;border-radius:99px;background:rgba(0,0,0,.55);color:#fff;
   pointer-events:none;
 }
+
+/* 手机上看硬件档案表：第一列收窄，别让一个词竖排掉成四行 */
+@media (max-width:920px){
+  #biWrap th:first-child,#biWrap td:first-child{width:92px !important;white-space:nowrap}
+  #biWrap table{font-size:12px}
+  #biWrap th,#biWrap td{padding:6px 7px}
+}

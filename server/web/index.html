@@ -898,7 +898,7 @@ mksquashfs root filesystem.squashfs -comp zstd
 (function () {
   'use strict';
 
-  var VERSION = '1.3.1';
+  var VERSION = '1.3.2';
   var $ = function (s, r) { return (r || document).querySelector(s); };
   var $$ = function (s, r) { return Array.prototype.slice.call((r || document).querySelectorAll(s)); };
   var state = { hash: [], zip: [], unzip: null, rename: [], hexFile: null, hexOffset: 0 };
@@ -1690,9 +1690,11 @@ mksquashfs root filesystem.squashfs -comp zstd
     lines.push('# 由「制作工具包 MakerKit v' + VERSION + '」生成 —— 目标架构：' + arch + '，引导：' + boot);
     lines.push('set -euo pipefail');
     lines.push('');
-    lines.push('SRC="' + src.replace(/"/g, '\\"') + '"');
-    lines.push('OUT="' + out.replace(/"/g, '\\"') + '"');
-    lines.push('VOL="' + vol + '"');
+    // 路径和卷标都是用户自己填的字面量，用单引号包住最省事：
+    // 双引号里 $(...) 和反引号仍会被求值，目录名里带这俩字符就会跑出意料之外的命令。
+    lines.push('SRC=' + shq(src));
+    lines.push('OUT=' + shq(out));
+    lines.push('VOL=' + shq(vol));
     lines.push('export SOURCE_DATE_EPOCH="${SOURCE_DATE_EPOCH:-1704067200}"   # 让两次构建的镜像可复现');
     lines.push('');
     lines.push('echo "[1/5] 检查依赖"');

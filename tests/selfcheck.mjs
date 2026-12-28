@@ -51,6 +51,22 @@ ok('脚本能跑通', !runErr, runErr);
 for (const n of evil) ok('已改名：' + n, fs.existsSync(path.join(tmp, 'X_' + n)));
 for (const bad of ['pwned', 'pwned2', 'pwned3']) ok('未被执行：' + bad, !fs.existsSync(path.join(tmp, bad)));
 
+console.log('1b) ISO 构建脚本里的路径引用');
+ok('SRC 用 shq()', appJS.includes("lines.push('SRC=' + shq(src))"));
+ok('OUT 用 shq()', appJS.includes("lines.push('OUT=' + shq(out))"));
+ok('VOL 用 shq()', appJS.includes("lines.push('VOL=' + shq(vol))"));
+ok('不再用双引号拼 SRC', !appJS.includes("lines.push('SRC=\"' +"));
+// 真跑一遍赋值段，确认 $(...) / 反引号不会被求值
+const isoDir = fs.mkdtempSync(path.join(process.env.TMPDIR || '/tmp', 'mk-iso-'));
+const isoSh = 'SRC=' + shq(isoDir + '/$(touch pwned)/x y') + '\n' +
+  'OUT=' + shq(isoDir + '/out$(touch pwned2).iso') + '\n' +
+  'VOL=' + shq('A`touch pwned3`B') + '\n';
+fs.writeFileSync(path.join(isoDir, 'q.sh'), isoSh + 'printf %s "$SRC"\n', { mode: 0o700 });
+let isoOut = '';
+try { isoOut = execFileSync('bash', ['q.sh'], { cwd: isoDir, stdio: 'pipe' }).toString(); } catch (e) { isoOut = 'ERR ' + e.message; }
+ok('SRC 原样保留', isoOut.trim() === isoDir + '/$(touch pwned)/x y', isoOut.trim());
+for (const bad of ['pwned', 'pwned2', 'pwned3']) ok('ISO 段未执行：' + bad, !fs.existsSync(path.join(isoDir, bad)));
+
 console.log('2) batch 文件名转义');
 ok('% 变成 %%', batq('100%.txt') === '"100%%.txt"', batq('100%.txt'));
 ok('普通名字不变', batq('a b.txt') === '"a b.txt"');

@@ -49,6 +49,10 @@ cd .. && ./build-mac.sh          # 需要先在 dist/darwin 放好 darwin/arm64 
 - `.dmg` 需要 macOS 的 `hdiutil`，在 Linux 上产不出可挂载的 UDIF 映像，因此由 GitHub Actions 的 macOS runner 生成（Actions → 制作 macOS dmg → Run workflow，产物在 Artifacts）。
 - Release 里的成品命名统一用 `MakerKit-*`，避免部分平台对中文附件名处理不一致。
 
+## 更新记录
+
+- **1.3.1（2026-12-29）安全修复**：批量改名导出的 `rename.sh` 以前用 JSON 双引号包文件名，文件名里带 `$(...)` 或反引号会被 shell 当命令执行（把别人给的压缩包解开后导出脚本、再执行，就能在本机跑任意命令）。改为 POSIX 单引号转义；`.bat` 同步把 `%` 写成 `%%` 并关掉延迟展开，避免文件名被当变量展开。`build-web.sh` 现在同时产出 `server/web/index.html`，不再靠手拷。跑分「历史最佳」也统一走 `esc`。
+
 ## 限制
 
 - 加密 zip 不支持解密；zip 字段为 32 位，单文件或总量超 4 GB 请用系统工具。
